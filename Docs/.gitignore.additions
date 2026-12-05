@@ -1,0 +1,29 @@
+# Local Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime/database data — confirm actual project data paths before adding
+*.sqlite
+*.sqlite3
+*.db
+
+# Local editor/OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Build/coverage output
+htmlcov/
+.coverage
+coverage.xml
+dist/
+build/

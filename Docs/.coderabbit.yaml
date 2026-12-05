@@ -1,0 +1,30 @@
+# CodeRabbit repository configuration for PauseFirst
+# Official configuration reference: https://docs.coderabbit.ai/getting-started/configure-coderabbit/
+language: "en-US"
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: false
+  auto_review:
+    enabled: true
+    drafts: false
+  instructions: >-
+    Review for correctness, security, privacy and regressions before style. This is an advisory Indian scam-interruption application. Never accept claims that text analysis proves a caller identity or detects a deepfake voice/video. Check that no-warning results do not promise safety. Check that evidence quotations exactly match user input, model output is validated, the deterministic fallback remains useful, API secrets remain server-side, submitted text is not logged unnecessarily, user-supplied URLs are never fetched automatically, and model/user text is rendered safely. Do not invent test results or recommend an unnecessary framework rewrite.
+  path_instructions:
+    - path: "**/*.py"
+      instructions: >-
+        Check FastAPI request validation, exception handling, parameterized SQLite access, bounded input, safe model response parsing, prompt-injection boundaries, server-side secrets, URL-fetch avoidance and preservation of the rules fallback. Require focused pytest coverage for behaviour changes.
+    - path: "**/tests/**/*.py"
+      instructions: >-
+        Check that tests cover scam, benign and ambiguous inputs; provider failure and malformed model output; exact evidence quotes; response schema; safe handling of secrets; and emergency-help guidance. Do not rely only on synthetic positive scam examples.
+    - path: "**/*.js"
+      instructions: >-
+        Check safe DOM rendering. Never render untrusted content with unsafe HTML insertion. Check loading, errors, empty input, fallback results, keyboard use and the mobile-first user journey.
+    - path: "**/*.html"
+      instructions: >-
+        Check semantic labels, accessible form controls, clear warnings, safe rendering and keyboard navigation. Do not rely on colour alone to communicate risk.
+    - path: "**/*.css"
+      instructions: >-
+        Check readable mobile layouts, sufficient contrast, visible focus states, large touch targets and reduced reliance on colour or animation to communicate danger.

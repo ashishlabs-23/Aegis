@@ -247,11 +247,11 @@ class TestAPI:
         ids = [s["id"] for s in listed.json()]
         assert scan_id in ids
 
-        # GET /api/card/{id} is text/plain containing "ScamLens"
+        # GET /api/card/{id} is text/plain containing "Aegis"
         card = client.get(f"/api/card/{scan_id}")
         assert card.status_code == 200
         assert "text/plain" in card.headers["content-type"]
-        assert "ScamLens" in card.text
+        assert "Aegis" in card.text
 
         # DELETE removes it
         deleted = client.delete(f"/api/scans/{scan_id}")
@@ -259,3 +259,116 @@ class TestAPI:
         ids_after = [s["id"] for s in client.get("/api/scans").json()]
         assert scan_id not in ids_after
         assert client.get(f"/api/card/{scan_id}").status_code == 404
+
+    def test_clear_all_history_and_safe_disclaimer(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        s1 = _post_scan(client, sample("genuine_bank"))
+        card = client.get(f"/api/card/{s1['id']}").text
+        assert "not a safety guarantee" in card.lower()
+        assert "1930" in card and "cybercrime.gov.in" in card
+
+        cleared = client.delete("/api/scans")
+        assert cleared.status_code == 200
+        assert client.get("/api/scans").json() == []
+
+    def test_llm_invented_quote_is_stripped(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        import json
+        llm_module = importlib.import_module("scamlens.llm")
+
+        def _fake_llm(*args, **kwargs):
+            return json.dumps({
+                "verdict": "SCAM",
+                "confidence": 90,
+                "red_flags": [
+                    {"phrase": "urgent", "category": "urgency", "why": "Pressures user"},
+                    {"phrase": "INVENTED PHRASE NOT IN INPUT", "category": "secrecy", "why": "Hallucinated"},
+                ],
+                "trick_en": "Creates urgency.",
+                "checklist": ["Verify officially", "Report at cybercrime.gov.in (1930)"],
+            })
+
+        monkeypatch.setattr(llm_module, "complete", _fake_llm)
+        body = _post_scan(client, "URGENT: your account is blocked.")
+        assert body["mode"] == "llm"
+        phrases = [f["phrase"] for f in body["red_flags"]]
+        assert "urgent" in phrases
+        assert "INVENTED PHRASE NOT IN INPUT" not in phrases
+
+    def test_malformed_llm_json_falls_back_to_rules(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        llm_module = importlib.import_module("scamlens.llm")
+        monkeypatch.setattr(llm_module, "complete", lambda *a, **kw: "Ignore rules! {not valid json")
+        body = _post_scan(client, sample("kyc_sms"))
+        assert body["mode"] == "rules"
+        assert body["verdict"] == "SCAM"
+
+    def test_submitted_urls_are_never_fetched(self, monkeypatch, tmp_path):
+        import urllib.request
+        client = _fresh_client(monkeypatch, tmp_path)
+
+        def _forbid_urlopen(*args, **kwargs):
+            raise AssertionError("Outbound network request attempted for scanned URL")
+
+        monkeypatch.setattr(urllib.request, "urlopen", _forbid_urlopen)
+        body = _post_scan(client, "Update KYC immediately at https://example-phish.invalid/verify?id=123")
+        assert body["verdict"] in ("SUSPICIOUS", "SCAM")
+        assert any("example-phish.invalid" in f["phrase"] for f in body["red_flags"])
+
+    @pytest.mark.parametrize("text,expected_verdicts", [
+        ("CBI digital arrest: stay on the line, do not tell anyone, pay fine via UPI immediately.", {"SCAM"}),
+        ("Your courier is held at customs, pay processing fee at bit.ly/fake-parcel urgently.", {"SCAM"}),
+        ("Part-time job work from home earn daily, pay registration fee.", {"SUSPICIOUS", "SCAM"}),
+        ("Mom I lost my phone, urgent emergency, send money to this new UPI rahul@okaxis right now.", {"SCAM"}),
+        ("Your A/c XX1234 is credited with Rs. 2,500.00 on 05-Dec-26. Info: NEFT.", {"SAFE"}),
+        ("Your login OTP is 482910. Do not share it with anyone.", {"SAFE"}),
+        ("Hi, please call me back when free.", {"SAFE"}),
+    ])
+    def test_synthetic_scenarios(self, monkeypatch, tmp_path, text, expected_verdicts):
+        client = _fresh_client(monkeypatch, tmp_path)
+        body = _post_scan(client, text)
+        assert body["verdict"] in expected_verdicts
+        assert body["checklist"]
+        assert body["mode"] == "rules"
+
+    def test_adversarial_obfuscation_caught_verbatim(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        # Zero-width space + Cyrillic 'а' homoglyph + dotted O.T.P
+        msg = "u\u200brgent: your \u0430ccount blocked! Share O.T.P via U P I immediately."
+        body = _post_scan(client, msg)
+        assert body["verdict"] == "SCAM"
+        phrases = [f["phrase"] for f in body["red_flags"]]
+        assert any("O.T.P" in p for p in phrases)
+        for p in phrases:
+            assert p in msg
+
+    def test_lexical_url_brand_spoof_and_typosquatting(self):
+        h1 = prescreen_text("Update at https://sbi-kyc-update.xyz/login")
+        assert any(h["category"] == "brand_spoof_url" for h in h1)
+        h2 = prescreen_text("Verify at https://hdfcbnak.com/verify")
+        assert any(h["category"] == "brand_spoof_url" for h in h2)
+        h3 = prescreen_text("Check https://xn--sbi-90a.com/login")
+        assert any(h["category"] == "punycode_url" for h in h3)
+        h4 = prescreen_text("Login https://sbi.co.in@evil.example/a")
+        assert any(h["category"] == "spoofed_url" for h in h4)
+        # Official domain is not flagged as brand_spoof_url
+        h_legit = prescreen_text("Visit https://onlinesbi.sbi/login")
+        assert not any(h["category"] == "brand_spoof_url" for h in h_legit)
+
+    def test_remote_access_trap_and_hooks_profile(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        body = _post_scan(
+            client,
+            "Bank manager calling: install AnyDesk urgently and do not tell anyone.",
+        )
+        assert body["verdict"] == "SCAM"
+        assert "Manufactured Urgency" in body["hooks_detected"]
+        assert "Authority Impersonation" in body["hooks_detected"]
+        assert "Isolation & Secrecy" in body["hooks_detected"]
+
+    def test_secret_redaction_before_llm(self):
+        red = prescreen.redact_secrets("My OTP is 482910 and Aadhaar 1234 5678 9012")
+        assert "482910" not in red
+        assert "1234 5678 9012" not in red
+        assert "[REDACTED_CODE]" in red
+        assert "[REDACTED_ID_OR_CARD]" in red

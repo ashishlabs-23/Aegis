@@ -1,4 +1,4 @@
-"""ScamLens web server: paste a message, get a scam verdict (EN + Tamil)."""
+"""Aegis web server: paste a message or call description, get a scam intervention (EN + Tamil)."""
 from __future__ import annotations
 
 import json
@@ -31,7 +31,7 @@ DATA = Path(os.environ.get("SCAMLENS_DATA", BASE / "data"))
 DB = DATA / "scamlens.db"
 WEB = BASE / "web"
 
-app = FastAPI(title="ScamLens")
+app = FastAPI(title="Aegis")
 
 if WEB.exists():
     app.mount("/static", StaticFiles(directory=WEB), name="static")
@@ -97,10 +97,12 @@ _JSON_FMT = {"type": "json_object"}
 
 def _verdict_for(text: str) -> dict:
     hits = prescreen.prescreen(text)
+    hooks = prescreen.extract_hooks(hits)
     hit_lines = [f"- {h['kind']}/{h['category']}: {h['match']}" for h in hits]
+    safe_text = prescreen.redact_secrets(text)
     user_msg = (
         "Analyze this message for scam indicators:\n\n"
-        f"{text}\n\n"
+        f"{safe_text}\n\n"
         "Deterministic pre-screen hits:\n"
         + ("\n".join(hit_lines) if hit_lines else "(none)"))
     try:
@@ -120,6 +122,13 @@ def _verdict_for(text: str) -> dict:
                 response_format=_JSON_FMT)
             result = _parse_model_json(raw)
         result["mode"] = "llm"
+        result["hooks_detected"] = hooks
+        # P0.8 / P0.13: keep only verbatim quotes that actually appear in input text
+        text_lower = text.lower()
+        result["red_flags"] = [
+            f for f in result["red_flags"]
+            if f.get("phrase") and f["phrase"].lower() in text_lower
+        ]
         if not result["checklist"]:
             result["checklist"] = list(prescreen.CHECKLIST)
         # Tamil explanation is a deterministic template (the LLM cannot
@@ -202,6 +211,17 @@ def get_scan(scan_id: int):
             "mode": row["mode"], "created_at": row["created_at"]}
 
 
+@app.delete("/api/scans")
+def clear_scans():
+    conn = db.connect(DB)
+    try:
+        conn.execute("DELETE FROM scans")
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
+
+
 @app.delete("/api/scans/{scan_id}")
 def delete_scan(scan_id: int):
     conn = db.connect(DB)
@@ -225,15 +245,22 @@ def card(scan_id: int):
     if not row:
         raise HTTPException(404, "Scan not found.")
     flags = json.loads(row["red_flags"])
+    verdict_labels = {
+        "SCAM": "HIGH RISK — Do not act on this request",
+        "SUSPICIOUS": "PAUSE — Verify independently before acting",
+        "SAFE": "No clear warning signs found (not a safety guarantee)",
+    }
+    label = verdict_labels.get(row["verdict"], row["verdict"])
     lines = [
-        f"ScamLens verdict: {row['verdict']} ({row['confidence']:.0f}%)",
+        f"Aegis advisory ({row['verdict']}): {label}",
     ]
     if flags:
-        lines.append("Red flags:")
+        lines.append("Warning signs found:")
         for f in flags[:8]:
-            lines.append(f"  - {f['phrase']} [{f['category']}]")
+            lines.append(f"  - \"{f['phrase']}\" [{f['category']}]")
     lines.append("")
     lines.append("Advisory: This is an automated screening, not legal or "
                  "financial advice. Verify suspicious messages through official "
-                 "channels before acting. Never share OTPs, PINs, or bank details.")
+                 "channels before acting. Never share OTPs, PINs, or bank details. "
+                 "If money was sent, call 1930 or report at cybercrime.gov.in.")
     return PlainTextResponse("\n".join(lines))

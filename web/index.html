@@ -3,51 +3,221 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScamLens — scam message checker</title>
+<title>Aegis — Check First. Pause Before You Act.</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">S</span> ScamLens</div>
-  <nav>
-    <button data-tab="scan" class="active">Scan</button>
-    <button data-tab="history">History</button>
-  </nav>
-  <div id="status-badge" class="badge" title="Backend status">…</div>
+  <div class="topbar-inner">
+    <a href="#top" class="brand" id="brand-home">
+      <span class="logo" aria-hidden="true">A</span>
+      <span class="brand-text">
+        <span class="brand-name">Aegis</span>
+        <span class="brand-sub">Scam-Intervention Platform</span>
+      </span>
+    </a>
+    <nav aria-label="Primary navigation">
+      <button type="button" data-tab="scan" class="active">Check</button>
+      <button type="button" data-tab="urgent">Urgent help</button>
+      <button type="button" data-tab="history">History</button>
+    </nav>
+    <div id="status-badge" class="badge" title="Backend status">…</div>
+  </div>
 </header>
 
-<main>
-  <!-- SCAN -->
+<main id="top">
+  <!-- CHECK / LANDING HUB -->
   <section id="tab-scan" class="tab active">
-    <div class="disclaimer" role="note">
-      <b>Advisory only.</b> ScamLens gives an advisory opinion, not legal or financial advice.
-      When in doubt, verify through the official channel and report fraud at
-      <b>cybercrime.gov.in</b>.
-    </div>
 
-    <div class="card">
-      <h2>Check a message</h2>
-      <textarea id="scan-input" rows="7"
-        placeholder="Paste a suspicious message or call transcript…"></textarea>
-      <div class="scan-row">
-        <div class="lang-toggle" role="group" aria-label="Explanation language">
-          <button type="button" data-lang="en" class="active">EN</button>
-          <button type="button" data-lang="ta">தமிழ்</button>
+    <!-- HERO + INTERACTIVE SCANNER HUB -->
+    <div class="hero-band">
+      <div class="hero-copy">
+        <div class="eyebrow">India Scam-Intervention Assistant · English &amp; தமிழ்</div>
+        <h1>Check First. Pause Before You Act.</h1>
+        <p class="hero-sub">
+          On a pressured call or staring at an urgent message? Check for manipulation signals,
+          see the exact red-flag phrases, and get a calm, ordered next step before you pay or share anything.
+        </p>
+      </div>
+
+      <div class="safety-banner" role="note">
+        <span class="safety-icon" aria-hidden="true">!</span>
+        <div>
+          <strong>Safety rule:</strong> Never enter or share an <strong>OTP, PIN, password, CVV,</strong>
+          or full identity number here or with any caller. Do not transfer money while under pressure.
         </div>
-        <button id="scan-btn">Scan</button>
+      </div>
+
+      <!-- UNIFIED MULTI-CHANNEL SCANNER CARD -->
+      <div class="card scanner-hub" id="scanner-hub">
+        <div class="channel-tabs" role="tablist" aria-label="Choose what you are checking">
+          <button type="button" role="tab" aria-selected="true" class="channel-tab active" data-mode="call">Suspicious Call</button>
+          <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="message">SMS / WhatsApp</button>
+          <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="link">Link / URL</button>
+          <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="upi">UPI / Payment</button>
+          <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="offer">Job / Offer</button>
+        </div>
+
+        <div class="workspace-head">
+          <label id="scan-label" for="scan-input">What is the caller asking you to do?</label>
+          <span id="char-count" class="char-count">0 / 8000</span>
+        </div>
+        <p id="scan-helper" class="field-helper">
+          Describe what the caller is saying — you don’t need a full transcript.
+        </p>
+
+        <textarea id="scan-input" rows="5" maxlength="8000"
+          placeholder="Describe what the caller is asking, or paste the suspicious message…"></textarea>
+
+        <!-- FICTIONAL DEMO SCENARIOS (P1.1) -->
+        <div class="demo-bar">
+          <span class="demo-label">Try a fictional example:</span>
+          <div class="demo-chips">
+            <button type="button" class="demo-chip" data-demo="arrest">Fake CBI “digital arrest”</button>
+            <button type="button" class="demo-chip" data-demo="kyc">Fake bank KYC SMS</button>
+            <button type="button" class="demo-chip" data-demo="upi">UPI collect-request trap</button>
+            <button type="button" class="demo-chip" data-demo="job">Fake part-time job fee</button>
+            <button type="button" class="demo-chip" data-demo="benign">Genuine bank alert</button>
+          </div>
+        </div>
+
+        <div class="scan-row">
+          <div class="lang-toggle" role="group" aria-label="Explanation language">
+            <button type="button" data-lang="en" class="active">English</button>
+            <button type="button" data-lang="ta">தமிழ்</button>
+          </div>
+          <button type="button" id="scan-btn">Check this interaction</button>
+        </div>
+
+        <p class="privacy-note">
+          Remove personal details before submitting. Links in pasted text are defanged and never fetched or visited.
+        </p>
       </div>
     </div>
 
-    <div id="result" class="card result hidden"></div>
+    <!-- RESULT PANEL -->
+    <div id="result" class="card result hidden" aria-live="polite"></div>
+
+    <!-- START WITH THE CLUE YOU ALREADY HAVE (6-CARD TRIAGE GRID) -->
+    <section class="landing-section" aria-labelledby="triage-heading">
+      <div class="section-head">
+        <div class="eyebrow">Start with the clue you have</div>
+        <h2 id="triage-heading">Check the Risk. Choose the Right Next Step.</h2>
+        <p class="section-sub">Pick the situation closest to yours to pre-load the checker or jump straight to urgent help.</p>
+      </div>
+
+      <div class="triage-grid">
+        <button type="button" class="triage-card" data-jump-mode="call">
+          <span class="triage-kicker">Voice &amp; Video Calls</span>
+          <h3>I Received a Suspicious Call</h3>
+          <p>Fake police, CBI, customs, “digital arrest”, or bank-KYC callers pressuring you to stay on the line.</p>
+          <span class="triage-cta">Check call details →</span>
+        </button>
+
+        <button type="button" class="triage-card" data-jump-mode="message">
+          <span class="triage-kicker">SMS &amp; WhatsApp</span>
+          <h3>Is This Message a Scam?</h3>
+          <p>Account-blocked warnings, courier fee demands, or urgent messages from an unknown number.</p>
+          <span class="triage-cta">Check a message →</span>
+        </button>
+
+        <button type="button" class="triage-card" data-jump-mode="link">
+          <span class="triage-kicker">URLs &amp; Shorteners</span>
+          <h3>I Have a Suspicious Link</h3>
+          <p>Shortened links (bit.ly, tinyurl) or lookalike domains asking you to log in or update KYC.</p>
+          <span class="triage-cta">Inspect link text safely →</span>
+        </button>
+
+        <button type="button" class="triage-card" data-jump-mode="upi">
+          <span class="triage-kicker">Payments &amp; Collects</span>
+          <h3>Someone Asked for UPI or OTP</h3>
+          <p>Collect requests disguised as “refunds”, verification charges, or requests to share your OTP/PIN.</p>
+          <span class="triage-cta">Check payment request →</span>
+        </button>
+
+        <button type="button" class="triage-card" data-jump-mode="offer">
+          <span class="triage-kicker">Jobs, Prizes &amp; Loans</span>
+          <h3>Too-Good-To-Be-True Offer</h3>
+          <p>Work-from-home tasks, lottery winnings, or instant loans asking for an upfront registration fee.</p>
+          <span class="triage-cta">Check this offer →</span>
+        </button>
+
+        <button type="button" class="triage-card triage-urgent" id="jump-urgent-card">
+          <span class="triage-kicker">Emergency Response</span>
+          <h3>Already Sent Money or Shared Details?</h3>
+          <p>Act calmly and immediately: freeze your bank/UPI, call 1930, and file a report at cybercrime.gov.in.</p>
+          <span class="triage-cta">Open urgent help →</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- HOW AEGIS WORKS + HONESTY / LIMITATIONS -->
+    <section class="landing-section" aria-labelledby="how-heading">
+      <div class="section-head">
+        <div class="eyebrow">How Aegis works</div>
+        <h2 id="how-heading">Built to Interrupt the Hook — Even Offline</h2>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <span class="step-num">01</span>
+          <h3>Deterministic Pre-Screener</h3>
+          <p>Extracts URLs, shortened links, UPI IDs, phone numbers, and English/Hinglish/Tamil-transliteration pressure phrases locally.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">02</span>
+          <h3>Evidence-Linked Analysis</h3>
+          <p>Explains why each exact phrase was flagged in plain English or Tamil. If AI is unavailable, the weighted rules engine answers automatically.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">03</span>
+          <h3>Action Before Panic</h3>
+          <p>Never shows a false “safe” guarantee, never fetches suspicious links, and surfaces 1930 &amp; cybercrime.gov.in whenever money was sent.</p>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- URGENT HELP -->
+  <section id="tab-urgent" class="tab">
+    <div class="hero-copy">
+      <div class="eyebrow">Emergency response</div>
+      <h2>Already sent money or shared banking details?</h2>
+      <p class="hero-sub">
+        Act calmly and quickly. Reporting immediately helps your bank and authorities act, though recovery cannot be guaranteed.
+      </p>
+    </div>
+    <div class="card urgent-card">
+      <ol class="ordered-steps">
+        <li><strong>Contact your bank or payment app immediately</strong> using its official app or a phone number from their official website — ask them to freeze your card, UPI, or account.</li>
+        <li><strong>Call 1930</strong> (India’s national cyber-fraud helpline) as soon as possible.</li>
+        <li><strong>Report online at <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a></strong> with transaction IDs, UTR numbers, screenshots, and caller details.</li>
+        <li><strong>Keep all evidence.</strong> Do not delete messages, call logs, or receipts.</li>
+      </ol>
+    </div>
   </section>
 
   <!-- HISTORY -->
   <section id="tab-history" class="tab">
-    <h2>Scan history</h2>
-    <p id="history-count" class="muted"></p>
+    <div class="history-head">
+      <div>
+        <h2>Recent checks</h2>
+        <p id="history-count" class="muted"></p>
+      </div>
+      <button type="button" id="clear-history-btn" class="btn-ghost-danger hidden">Clear all history</button>
+    </div>
+    <div class="retention-note" role="note">
+      <strong>Data retention:</strong> Checks are saved locally in this server’s SQLite database so you can revisit or copy an advisory card. You can delete any item or clear all history at any time.
+    </div>
     <div id="history-list" class="history-list"></div>
   </section>
 </main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span><strong>Aegis</strong> · Advisory scam-interruption aid. Not legal, financial, or identity-verification proof.</span>
+    <span>Text analysis cannot detect deepfake voice or video.</span>
+  </div>
+</footer>
 
 <div id="toast" class="toast hidden" role="alert"></div>
 

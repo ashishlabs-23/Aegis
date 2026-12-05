@@ -19,6 +19,14 @@ URGENCY = [
     "account blocked",
     "blocked within",
     "within 24 hours",
+    "within 2 hours",
+    "will be suspended",
+    "will be deactivated",
+    "will be disconnected",
+    "power cut",
+    "sim will be blocked",
+    "legal action",
+    "arrest warrant",
     "last chance",
     "final notice",
     "final warning",
@@ -74,6 +82,11 @@ AUTHORITY = [
     "ministry of",
     "interpol",
     "officer",
+    "fedex",
+    "dhl",
+    "india post",
+    "electricity board",
+    "telecom department",
 ]
 
 # Money / credential extraction cues.
@@ -97,6 +110,13 @@ PAYMENT = [
     "bank details",
     "approve the request",
     "payment link",
+    "anydesk",
+    "teamviewer",
+    "quicksupport",
+    "rustdesk",
+    "screen share",
+    "install app",
+    "download apk",
 ]
 
 # Isolation tactics: stop the victim asking for help or hanging up.
@@ -111,6 +131,9 @@ SECRECY = [
     "don't disconnect",
     "don't cut",
     "stay on the line",
+    "stay on video",
+    "do not inform",
+    "don't inform",
     # Tamil transliteration: maatram = only/merely (as in "don't cut the phone"),
     # yarukkum solladha = don't tell anyone, veliya solladha = don't tell
     # outside, cut pannadha = don't cut (the call), ragasiyam = secret
@@ -139,4 +162,36 @@ OFFERS = [
     "data entry",
     "part time",
     "work-from-home",
+    "telegram task",
+    "like videos",
+    "daily income",
+    "guaranteed return",
+    "claim your reward",
 ]
+
+# High-value Indian & global brands targeted by phishing URLs:
+# brand keyword -> tuple of official registrable root domains.
+OFFICIAL_BRAND_DOMAINS = {
+    "sbi": ("sbi.co.in", "onlinesbi.sbi", "onlinesbi.com"),
+    "hdfc": ("hdfcbank.com", "hdfc.com"),
+    "icici": ("icicibank.com",),
+    "axis": ("axisbank.com",),
+    "kotak": ("kotak.com",),
+    "paytm": ("paytm.com",),
+    "phonepe": ("phonepe.com",),
+    "gpay": ("pay.google.com", "google.com"),
+    "rbi": ("rbi.org.in",),
+    "uidai": ("uidai.gov.in",),
+    "aadhaar": ("uidai.gov.in",),
+    "epfo": ("epfindia.gov.in",),
+    "irctc": ("irctc.co.in",),
+    "indiapost": ("indiapost.gov.in",),
+    "fedex": ("fedex.com",),
+    "amazon": ("amazon.in", "amazon.com"),
+    "flipkart": ("flipkart.com",),
+}
+
+HIGH_RISK_TLDS = frozenset({
+    "xyz", "top", "click", "loan", "buzz", "tk", "ml", "ga", "cf", "gq",
+    "cfd", "icu", "shop", "online", "site", "info", "live", "vip", "win",
+})
