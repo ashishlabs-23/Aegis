@@ -10,8 +10,17 @@ const API_BASE = /^(aegis-hustle\.web\.app|aegis-hustle\.firebaseapp\.com)$/i.te
 
 let lang = "en";
 let entryMode = "call";
+let homeMode = "call";
 let currentScan = null;
 let alertsEnabled = false;
+
+const HOME_PLACEHOLDERS = {
+  call: "Describe what the caller is asking, or paste a suspicious message\u2026",
+  message: "Paste the suspicious SMS or WhatsApp message (without OTPs or PINs)\u2026",
+  link: "Paste the suspicious link or URL text to inspect as text\u2026",
+  upi: "Describe the UPI collect request, fee, or OTP prompt\u2026",
+  offer: "Paste the job, loan, task, or prize offer text\u2026",
+};
 
 const ENTRY_COPY = {
   call: {
@@ -129,9 +138,9 @@ function showTab(name) {
 if ($("brand-home")) {
   $("brand-home").addEventListener("click", (e) => {
     e.preventDefault();
-    const scanTab = $("tab-scan");
-    if (scanTab && !scanTab.classList.contains("active")) {
-      showTab("scan");
+    const homeTab = $("tab-home");
+    if (homeTab && !homeTab.classList.contains("active")) {
+      showTab("home");
     }
     window.scrollTo({top: 0, behavior: scrollBehavior()});
   });
@@ -146,6 +155,71 @@ if ($("urgent-back-scan")) {
     if (input) input.focus({preventScroll: true});
   });
 }
+
+/* ---------- home quick-launch & navigation ---------- */
+document.querySelectorAll(".home-mode-btn[data-home-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.homeMode;
+    homeMode = ENTRY_COPY[mode] ? mode : "call";
+    document.querySelectorAll(".home-mode-btn").forEach((b) => {
+      const active = b.dataset.homeMode === homeMode;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const quickInput = $("home-quick-input");
+    if (quickInput && HOME_PLACEHOLDERS[homeMode]) {
+      quickInput.placeholder = HOME_PLACEHOLDERS[homeMode];
+    }
+  });
+});
+
+if ($("home-quick-input")) {
+  $("home-quick-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const goBtn = $("home-quick-go");
+      if (goBtn) goBtn.click();
+    }
+  });
+}
+
+if ($("home-quick-go")) {
+  $("home-quick-go").addEventListener("click", () => {
+    showTab("scan");
+    selectMode(homeMode, false);
+    const quickInput = $("home-quick-input");
+    const draft = quickInput ? quickInput.value.trim() : "";
+    const scanInput = $("scan-input");
+    if (draft && scanInput) {
+      scanInput.value = draft;
+      const charCount = $("char-count");
+      if (charCount) charCount.textContent = draft.length + " / 8000";
+    }
+    const hub = $("scanner-hub");
+    if (hub) hub.scrollIntoView({behavior: scrollBehavior(), block: "center"});
+    if (scanInput) scanInput.focus({preventScroll: true});
+  });
+}
+
+document.querySelectorAll("[data-home-jump-mode]").forEach((card) => {
+  card.addEventListener("click", () => {
+    showTab("scan");
+    selectMode(card.dataset.homeJumpMode, true);
+    const hub = $("scanner-hub");
+    if (hub) hub.scrollIntoView({behavior: scrollBehavior(), block: "center"});
+    const scanInput = $("scan-input");
+    if (scanInput) scanInput.focus({preventScroll: true});
+  });
+});
+
+document.querySelectorAll("[data-home-tab], [data-footer-tab]").forEach((el) => {
+  el.addEventListener("click", () => {
+    const targetTab = el.dataset.homeTab || el.dataset.footerTab;
+    if (!targetTab) return;
+    showTab(targetTab);
+    window.scrollTo({top: 0, behavior: scrollBehavior()});
+  });
+});
 
 /* ---------- channel mode switching ---------- */
 function selectMode(mode, shouldFocus) {

@@ -20,7 +20,8 @@
 
     <nav aria-label="Primary navigation" class="primary-nav">
       <div class="nav-routes">
-        <button type="button" data-tab="scan" class="nav-btn nav-btn-primary active" aria-current="page">Check</button>
+        <button type="button" data-tab="home" class="nav-btn nav-btn-primary active" aria-current="page">Home</button>
+        <button type="button" data-tab="scan" class="nav-btn nav-btn-primary">Check</button>
         <button type="button" data-tab="history" class="nav-btn nav-btn-secondary">History</button>
       </div>
       <button type="button" data-tab="urgent" class="nav-btn nav-btn-urgent">Urgent help</button>
@@ -34,8 +35,388 @@
 </header>
 
 <main id="top" tabindex="-1">
+  <!-- HOME / OVERVIEW LANDING -->
+  <section id="tab-home" class="tab active">
+    <!-- SECTION 1: HERO, QUICK-LAUNCH & START-HERE CLUE GRID -->
+    <div class="home-hero">
+      <div class="home-hero-copy">
+        <div class="home-pill">India Scam &amp; Pressure Intervention Assistant · English &amp; Tamil</div>
+        <h1>Check First. Pause Before You Act.</h1>
+        <p class="home-hero-sub">
+          Aegis is an advisory scam-interruption assistant for people in India. When a caller pressures you or a message looks urgent, pause, inspect quoted warning signs, and take a calmer next step before sending money or sharing details.
+        </p>
+      </div>
+
+      <div class="home-quick-launch" role="region" aria-label="Quick check launcher">
+        <div class="home-mode-row" role="group" aria-label="Select interaction type">
+          <button type="button" class="home-mode-btn active" data-home-mode="call" aria-pressed="true">Suspicious Call</button>
+          <button type="button" class="home-mode-btn" data-home-mode="message" aria-pressed="false">SMS / WhatsApp</button>
+          <button type="button" class="home-mode-btn" data-home-mode="link" aria-pressed="false">Link / URL</button>
+          <button type="button" class="home-mode-btn" data-home-mode="upi" aria-pressed="false">UPI / Payment</button>
+          <button type="button" class="home-mode-btn" data-home-mode="offer" aria-pressed="false">Job / Offer</button>
+        </div>
+
+        <div class="home-quick-bar">
+          <label for="home-quick-input" class="sr-only">Describe the interaction or paste a message</label>
+          <input type="text" id="home-quick-input" maxlength="8000"
+            placeholder="Describe what the caller is asking, or paste a suspicious message…">
+          <div class="home-quick-actions">
+            <button type="button" id="home-quick-go" class="home-quick-go">Continue to Check</button>
+            <button type="button" class="home-quick-urgent" data-home-tab="urgent">Already sent money? Urgent help</button>
+          </div>
+        </div>
+
+        <p class="home-secret-note">
+          Never enter an OTP, PIN, password, CVV, or full ID number. Links are inspected as text and never fetched.
+        </p>
+      </div>
+
+      <div class="home-quick-answer">
+        <div class="home-quick-answer-head">
+          <span class="home-kicker">Quick Overview</span>
+          <h2>Three Steps From Pressure to Clarity</h2>
+        </div>
+        <div class="home-quick-answer-grid">
+          <div class="home-quick-point">
+            <h3>Spot manipulation hooks</h3>
+            <p>Checks calls, SMS/WhatsApp, links, UPI collect requests, and job/loan offers.</p>
+          </div>
+          <div class="home-quick-point">
+            <h3>Inspect verbatim evidence</h3>
+            <p>Quotes exact phrases from your text with plain-English or Tamil guidance.</p>
+          </div>
+          <div class="home-quick-point">
+            <h3>Act calmly or recover</h3>
+            <p>Ordered checklist plus direct access to 1930 and cybercrime.gov.in.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-clue-section" aria-labelledby="home-clue-heading">
+        <div class="home-section-head-compact">
+          <span class="home-kicker">Start With the Clue You Already Have</span>
+          <h2 id="home-clue-heading">Jump to a Matching Check or Urgent Help</h2>
+        </div>
+        <div class="home-clue-grid">
+          <button type="button" class="home-clue-card" data-home-jump-mode="call">
+            <span class="home-clue-kicker">Voice &amp; Video Calls</span>
+            <h3>I Received a Suspicious Call</h3>
+            <p>Fake police, CBI, RBI, customs, or &ldquo;digital arrest&rdquo; callers pressuring you to stay on the line.</p>
+            <span class="home-clue-cta">Check call details &rarr;</span>
+          </button>
+
+          <button type="button" class="home-clue-card" data-home-jump-mode="message">
+            <span class="home-clue-kicker">SMS &amp; WhatsApp</span>
+            <h3>I Got an Urgent Message</h3>
+            <p>Account-blocked alerts, KYC expiry texts, or courier fee demands from unknown numbers.</p>
+            <span class="home-clue-cta">Check a message &rarr;</span>
+          </button>
+
+          <button type="button" class="home-clue-card" data-home-jump-mode="link">
+            <span class="home-clue-kicker">Links &amp; Domains</span>
+            <h3>I Have a Suspicious Link</h3>
+            <p>Shortened URLs or lookalike bank/UPI domains inspected as text without ever opening them.</p>
+            <span class="home-clue-cta">Inspect link text &rarr;</span>
+          </button>
+
+          <button type="button" class="home-clue-card" data-home-jump-mode="upi">
+            <span class="home-clue-kicker">UPI &amp; Credentials</span>
+            <h3>Someone Asked for UPI or OTP</h3>
+            <p>Collect requests disguised as refunds, verification fees, or requests for your OTP/PIN.</p>
+            <span class="home-clue-cta">Check payment request &rarr;</span>
+          </button>
+
+          <button type="button" class="home-clue-card" data-home-jump-mode="offer">
+            <span class="home-clue-kicker">Jobs, Loans &amp; Prizes</span>
+            <h3>Too-Good-To-Be-True Offer</h3>
+            <p>Work-from-home tasks, lottery prizes, or instant loans asking for an upfront fee.</p>
+            <span class="home-clue-cta">Check this offer &rarr;</span>
+          </button>
+
+          <button type="button" class="home-clue-card home-clue-urgent" data-home-tab="urgent">
+            <span class="home-clue-kicker">Emergency Response</span>
+            <h3>Already Sent Money or Shared Details?</h3>
+            <p>Freeze bank/UPI via official channels, call 1930, and report at cybercrime.gov.in.</p>
+            <span class="home-clue-cta">Open urgent help &rarr;</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: INDIA SCAM CONTEXT GRID -->
+    <section class="home-section" aria-labelledby="home-context-heading">
+      <div class="home-section-head">
+        <span class="home-eyebrow">India Scam Context</span>
+        <h2 id="home-context-heading">Common Pressure Tactics Aegis Helps You Spot</h2>
+        <p class="home-section-sub">
+          Aegis targets the opening hook stage of scams affecting people across India — helping you pause before money, OTPs, or remote access are handed over.
+        </p>
+      </div>
+
+      <div class="home-context-grid">
+        <article class="home-context-card">
+          <span class="home-context-tag">Calls &amp; Isolation</span>
+          <h3>Authority Impersonation &amp; &ldquo;Digital Arrest&rdquo;</h3>
+          <p>Callers claiming to be CBI, police, RBI, customs, income tax, ED, or TRAI officers who demand immediate compliance and warn you not to tell family.</p>
+        </article>
+
+        <article class="home-context-card">
+          <span class="home-context-tag">Manufactured Urgency</span>
+          <h3>Fake Bank KYC &amp; Suspension Threats</h3>
+          <p>Urgent SMS or WhatsApp notices claiming your bank account, SIM card, or electricity connection will be disconnected within hours unless you act now.</p>
+        </article>
+
+        <article class="home-context-card">
+          <span class="home-context-tag">Payment Traps</span>
+          <h3>UPI Collect-Request &amp; Refund Traps</h3>
+          <p>Fake buyers or support callers sending UPI collect requests or asking you to enter your UPI PIN or share an OTP in order to &ldquo;receive&rdquo; a refund.</p>
+        </article>
+
+        <article class="home-context-card">
+          <span class="home-context-tag">Lexical URL Checks</span>
+          <h3>Off-Domain Brand &amp; Lookalike Links</h3>
+          <p>Spots typosquatted or spoofed links targeting Indian banks, UPI apps, and public portals (SBI, HDFC, ICICI, Axis, Kotak, Paytm, PhonePe, RBI, UIDAI/Aadhaar, EPFO, IRCTC, India Post), plus Punycode (<code>xn--</code>), <code>@</code>-spoofing, raw IP URLs, and shorteners.</p>
+        </article>
+
+        <article class="home-context-card">
+          <span class="home-context-tag">Advance-Fee Lures</span>
+          <h3>Task, Job &amp; Instant-Loan Lures</h3>
+          <p>Telegram or WhatsApp part-time tasks, video-liking offers, lottery prizes, and instant loans that require an upfront registration or processing fee.</p>
+        </article>
+
+        <article class="home-context-card">
+          <span class="home-context-tag">Adversarial Normalization</span>
+          <h3>Multilingual &amp; Obfuscated Phrasing</h3>
+          <p>Inspects English, Hinglish (<code>turant</code>, <code>jaldi</code>, <code>abhi</code>), and Tamil transliteration (<code>udane</code>, <code>avasaram</code>, <code>yarukkum solladha</code>), while normalizing zero-width characters, homoglyphs, and spaced or dotted tokens (<code>O.T.P</code>, <code>U P I</code>, <code>k-y-c</code>).</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 3: EMERGENCY INTERVENTION CALLOUT BAND -->
+    <section class="home-emergency-band" aria-label="Urgent financial fraud help">
+      <div class="home-emergency-content">
+        <span class="home-emergency-badge">Immediate Intervention</span>
+        <h2>Already Sent Money or Shared Banking Details?</h2>
+        <p>
+          Stop replying to the caller or message. Contact your bank or payment provider through its official app or website, call <strong>1930</strong> (India&rsquo;s national cyber-fraud helpline), and file a report at <strong>cybercrime.gov.in</strong> with transaction IDs and screenshots. Reporting quickly gives authorities the best chance to act, though recovery cannot be guaranteed.
+        </p>
+      </div>
+      <div class="home-emergency-action">
+        <button type="button" class="home-emergency-btn" data-home-tab="urgent">Open Urgent Help Plan</button>
+      </div>
+    </section>
+
+    <!-- SECTION 4: HOW LOCAL RULES & OPTIONAL AI WORK TOGETHER -->
+    <section class="home-section" aria-labelledby="home-architecture-heading">
+      <div class="home-section-head">
+        <span class="home-eyebrow">Hybrid Architecture</span>
+        <h2 id="home-architecture-heading">How Local Rules and Optional AI Work Together</h2>
+        <p class="home-section-sub">
+          Aegis runs deterministically offline with local Python rules and optionally enriches plain-language explanations with AI when configured.
+        </p>
+      </div>
+
+      <div class="home-steps-grid">
+        <div class="home-step-card">
+          <span class="home-step-num">01</span>
+          <h3>Local Secret Redaction</h3>
+          <p>Sensitive digit sequences (OTP-like codes and 12&ndash;16 digit Aadhaar/card-like runs) are masked locally before any optional external AI call.</p>
+        </div>
+
+        <div class="home-step-card">
+          <span class="home-step-num">02</span>
+          <h3>Deterministic Rules &amp; Lexical Inspection</h3>
+          <p>Local pre-screening normalizes obfuscated text, detects Cialdini persuasion hooks and English/Hinglish/Tanglish lexicons, and inspects URLs purely as text without ever fetching them.</p>
+        </div>
+
+        <div class="home-step-card">
+          <span class="home-step-num">03</span>
+          <h3>Optional AI Context + Rules Fallback</h3>
+          <p>When <code>NVIDIA_API_KEY</code> is configured, NVIDIA Nemotron 3 Super adds plain-English context and only quotes appearing verbatim in your input are kept. If AI is unconfigured, slow, or invalid, Aegis automatically uses deterministic rules and fixed Tamil templates.</p>
+        </div>
+      </div>
+
+      <div class="home-examples-grid" aria-label="Illustrative fictional outcome previews">
+        <article class="home-example-card home-example-high">
+          <div class="home-example-top">
+            <span class="home-example-label">Fictional example</span>
+            <span class="home-example-pill home-pill-high">High risk</span>
+          </div>
+          <blockquote class="home-example-excerpt">
+            &ldquo;URGENT: Your bank KYC has expired today. Account blocked within 24 hours. Update at hxxps://bit.ly/demo-kyc-check&rdquo;
+          </blockquote>
+          <div class="home-example-hooks">
+            <span class="home-example-hook">Manufactured Urgency</span>
+            <span class="home-example-hook">Authority Impersonation</span>
+            <span class="home-example-hook">Deceptive / Off-Domain Link</span>
+          </div>
+          <p class="home-example-note">
+            Quotes exact matching phrases, defangs URLs to <code>hxxps://</code>, and orders pause-and-verify steps before evidence.
+          </p>
+        </article>
+
+        <article class="home-example-card home-example-slate">
+          <div class="home-example-top">
+            <span class="home-example-label">Fictional example</span>
+            <span class="home-example-pill home-pill-slate">No clear warning</span>
+          </div>
+          <blockquote class="home-example-excerpt">
+            &ldquo;Your A/c XX1234 is credited with Rs. 2,500.00 via NEFT.&rdquo;
+          </blockquote>
+          <p class="home-example-note">
+            No clear warning signs found &mdash; not proof this is genuine or safe. Automated checks can miss scams, so never share OTPs, PINs, or passwords.
+          </p>
+        </article>
+      </div>
+
+      <div class="home-section-cta">
+        <button type="button" class="home-primary-cta" data-home-tab="scan">Open Check Workspace</button>
+      </div>
+    </section>
+
+    <!-- SECTION 5: ARCHITECTURE HIGHLIGHTS & TRUST STRIP -->
+    <section class="home-dark-band" aria-labelledby="home-highlights-heading">
+      <div class="home-dark-head">
+        <span class="home-eyebrow-dark">Design Principles</span>
+        <h2 id="home-highlights-heading">Built to Help You Pause and Inspect Evidence</h2>
+        <p class="home-dark-sub">
+          Every check keeps your input local-first, avoids live network probing, and explains which words triggered a warning.
+        </p>
+      </div>
+
+      <div class="home-stats-grid">
+        <div class="home-stat-card">
+          <span class="home-stat-num">5</span>
+          <span class="home-stat-label">Check channels (Calls, SMS, Links, UPI, Offers)</span>
+        </div>
+        <div class="home-stat-card">
+          <span class="home-stat-num">0</span>
+          <span class="home-stat-label">Submitted links ever opened or fetched</span>
+        </div>
+        <div class="home-stat-card">
+          <span class="home-stat-num">2</span>
+          <span class="home-stat-label">Explanation languages (English &amp; Tamil)</span>
+        </div>
+        <div class="home-stat-card">
+          <span class="home-stat-num">100%</span>
+          <span class="home-stat-label">Offline deterministic rules fallback</span>
+        </div>
+      </div>
+
+      <div class="home-trust-grid">
+        <div class="home-trust-card">
+          <h3>Verbatim Evidence Verification</h3>
+          <p>Quotes exact phrases from your text; any AI-generated quote that does not appear verbatim in the input is stripped server-side.</p>
+        </div>
+        <div class="home-trust-card">
+          <h3>Text-Only URL Defanging</h3>
+          <p>Displays pasted links as <code>hxxps://</code> or <code>hxxp://</code> and checks brand spoofing purely lexically with zero outbound fetches.</p>
+        </div>
+        <div class="home-trust-card">
+          <h3>Pre-LLM Secret Redaction</h3>
+          <p>Masks OTP-like codes and long Aadhaar/card digit runs locally before sending scrubbed text to the optional AI model.</p>
+        </div>
+        <div class="home-trust-card">
+          <h3>Compound Hook Scoring</h3>
+          <p>Recognizes when manufactured urgency, authority impersonation, secrecy pressure, and payment demands combine.</p>
+        </div>
+        <div class="home-trust-card">
+          <h3>Offline Resilience</h3>
+          <p>Runs with zero API keys via deterministic Python rules, plus a browser-side fallback when served statically.</p>
+        </div>
+        <div class="home-trust-card">
+          <h3>Transparent Local History</h3>
+          <p>Stores recent checks in local SQLite (or configured Firestore) with one-click item deletion and two-step clear all.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: LIMITATIONS, HONESTY RULES & FAQ -->
+    <section class="home-section" aria-labelledby="home-limitations-heading">
+      <div class="home-section-head">
+        <span class="home-eyebrow">Honesty &amp; Transparency</span>
+        <h2 id="home-limitations-heading">Limitations, Honesty Rules &amp; Frequently Asked Questions</h2>
+        <p class="home-section-sub">
+          Clear boundaries about what Aegis does and does not do so you never rely on false certainty.
+        </p>
+      </div>
+
+      <div class="home-honesty-card" role="note">
+        <h3>Honesty Commitments &amp; System Limits</h3>
+        <ul class="home-honesty-list">
+          <li><strong>Advisory only:</strong> Automated screening aid, not legal, financial, or identity-verification proof.</li>
+          <li><strong>No deepfake voice or video detection:</strong> Text analysis cannot verify a caller&rsquo;s identity or detect deepfake voice or video.</li>
+          <li><strong>No verification guarantee:</strong> A result showing &ldquo;No clear warning signs found&rdquo; is not proof this is genuine or safe. Automated checks can miss scams or flag benign messages.</li>
+          <li><strong>No benchmark accuracy claims:</strong> Detection performance has not been evaluated on a labelled benchmark dataset.</li>
+          <li><strong>Synthetic demo scenarios:</strong> Demo chips and sample messages are self-authored fictional patterns, not real incidents.</li>
+          <li><strong>Never enter secrets:</strong> Do not enter real OTPs, PINs, passwords, CVVs, or full identity numbers.</li>
+        </ul>
+      </div>
+
+      <div class="home-faq-list">
+        <details class="home-faq-item">
+          <summary>What is Aegis?</summary>
+          <p>Aegis is an advisory scam- and pressure-intervention assistant tailored for India. It helps you pause during pressured calls, suspicious messages, unknown links, UPI collect requests, or job/loan offers, inspect quoted manipulation clues, and follow an ordered checklist.</p>
+        </details>
+
+        <details class="home-faq-item">
+          <summary>How do local rules and optional AI work together?</summary>
+          <p>Every check first runs local secret redaction and deterministic Python pre-screening for Cialdini persuasion hooks, multilingual scam lexicons, and lexical URL indicators. If <code>NVIDIA_API_KEY</code> is configured, NVIDIA Nemotron 3 Super enriches the explanation while server-side validation removes any non-verbatim quotes; otherwise deterministic rules and fixed Tamil templates handle the response.</p>
+        </details>
+
+        <details class="home-faq-item">
+          <summary>Can Aegis verify a caller&rsquo;s identity or detect deepfake voice or video?</summary>
+          <p>No. Text analysis cannot verify a caller&rsquo;s identity or detect deepfake voice or video. Aegis inspects only the words or link text you provide for persuasion patterns and known scam indicators.</p>
+        </details>
+
+        <details class="home-faq-item">
+          <summary>Does Aegis visit or open the links I paste?</summary>
+          <p>No. Aegis never fetches, resolves, or visits submitted URLs. Links are inspected strictly as plain text for lookalike brands, Punycode, raw IP literals, and shorteners, and are displayed defanged as <code>hxxps://</code> or <code>hxxp://</code>.</p>
+        </details>
+
+        <details class="home-faq-item">
+          <summary>What happens to checks saved in History?</summary>
+          <p>Recent checks are saved in the server&rsquo;s local SQLite database (or configured Firestore backend) so you can reopen or copy an advisory card. You can delete individual items in one click or clear all saved checks from the History tab.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- SECTION 7: OPEN SOURCE, MIT LICENSE & SCAMLENS ATTRIBUTION -->
+    <section class="home-section" aria-labelledby="home-attribution-heading">
+      <div class="home-section-head">
+        <span class="home-eyebrow">Open Source &amp; Provenance</span>
+        <h2 id="home-attribution-heading">MIT License &amp; ScamLens Attribution</h2>
+      </div>
+
+      <div class="home-attribution-card">
+        <p>
+          Aegis is released under the <strong>MIT License</strong> (<code>Copyright (c) 2026 Mohamed Parvez Maharoof</code>), retaining the upstream MIT license and copyright notice.
+        </p>
+        <p>
+          Aegis was adapted from the MIT-licensed <strong>ScamLens</strong> project by <strong>Mohamed Parvez Maharoof</strong>. Building on ScamLens&rsquo;s FastAPI, SQLite, deterministic pre-screening, English/Tamil explanations, and optional NVIDIA Nemotron pipeline, Aegis adds the calm intervention-first UI, behavioral hook engine, adversarial text normalization, offline lexical URL analyzer, pre-LLM secret redaction, Firestore adapter, and deployment configurations.
+        </p>
+        <div class="home-attribution-links">
+          <a href="https://github.com/MOHAMEDPARVEZMAHAROOF/scamlens" target="_blank" rel="noopener noreferrer" class="home-ext-link">Upstream ScamLens Repository</a>
+          <a href="https://github.com/ashishlabs-23/Aegis" target="_blank" rel="noopener noreferrer" class="home-ext-link">Aegis Source Repository</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 8: PRE-FOOTER CTA BAND -->
+    <section class="home-cta-band" aria-label="Next action">
+      <div class="home-cta-copy">
+        <h2>Pause Before You Act</h2>
+        <p>Check a suspicious call, message, link, UPI request, or offer before transferring money or sharing details.</p>
+      </div>
+      <div class="home-cta-actions">
+        <button type="button" class="home-primary-cta" data-home-tab="scan">Check an Interaction</button>
+        <button type="button" class="home-emergency-btn" data-home-tab="urgent">Urgent Help (1930)</button>
+      </div>
+    </section>
+  </section>
+
   <!-- CHECK / LANDING HUB -->
-  <section id="tab-scan" class="tab active">
+  <section id="tab-scan" class="tab">
 
     <!-- HERO + INTERACTIVE SCANNER HUB -->
     <div class="hero-band">
@@ -250,9 +631,46 @@
 </main>
 
 <footer class="site-footer">
+  <div class="footer-columns">
+    <div class="footer-col">
+      <h3>Navigation</h3>
+      <ul>
+        <li><button type="button" class="footer-link-btn" data-footer-tab="home">Home</button></li>
+        <li><button type="button" class="footer-link-btn" data-footer-tab="scan">Check</button></li>
+        <li><button type="button" class="footer-link-btn" data-footer-tab="history">History</button></li>
+        <li><button type="button" class="footer-link-btn" data-footer-tab="urgent">Urgent help (1930)</button></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h3>How Aegis Works</h3>
+      <ul>
+        <li><button type="button" class="footer-link-btn" data-footer-tab="scan">Multi-channel check hub</button></li>
+        <li><span>Local secret redaction before optional AI</span></li>
+        <li><span>Text-only URL inspection (zero fetches)</span></li>
+        <li><span>Offline rules fallback + English/Tamil output</span></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h3>Honesty &amp; Limits</h3>
+      <ul>
+        <li><span>Text analysis cannot verify a caller&rsquo;s identity or detect deepfake voice or video.</span></li>
+        <li><span>No clear warning signs is not proof an interaction is genuine or safe.</span></li>
+        <li><a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">Report cyber fraud at cybercrime.gov.in</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h3>License &amp; Attribution</h3>
+      <ul>
+        <li><span>MIT License &middot; Copyright &copy; 2026 Mohamed Parvez Maharoof</span></li>
+        <li><a href="https://github.com/MOHAMEDPARVEZMAHAROOF/scamlens" target="_blank" rel="noopener noreferrer">Upstream ScamLens (MIT)</a></li>
+        <li><a href="https://github.com/ashishlabs-23/Aegis" target="_blank" rel="noopener noreferrer">Aegis on GitHub</a></li>
+      </ul>
+    </div>
+  </div>
   <div class="footer-inner">
     <span><strong>Aegis</strong> · Advisory scam-interruption aid. Not legal, financial, or identity-verification proof.</span>
     <span>Text analysis cannot detect deepfake voice or video.</span>
+    <span>MIT License · Adapted from ScamLens (Copyright © 2026 Mohamed Parvez Maharoof).</span>
   </div>
 </footer>
 

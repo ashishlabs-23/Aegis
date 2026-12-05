@@ -1,7 +1,13 @@
-"""Playwright UI shell & Slices 2-6 verification suite for Aegis.
+"""Playwright UI shell & Home + Slices 2-5 verification suite for Aegis.
 
 Covers SPEC.md §6 and SPEC_SLICES_3_TO_5.md §5 across (360x780), (390x844),
 (768x1024), and (1280x800):
+  - Home Page (M4): #tab-home default landing view, R2 project overview
+    sections (what Aegis is, India scam context, local rules + optional AI,
+    limitations & honesty rules, MIT license & ScamLens attribution),
+    English-only static copy, safety & honesty invariants (no deepfake claims,
+    no "safe" guarantee wording, neutral slate low-risk card, zero URL
+    fetching), and clean navigation to Check, History, and Urgent help.
   - Slice 2 Shell: zero horizontal overflow, zero header overlap, >= 44px touch
     targets, #status-badge visible at all 4 widths, aria-current="page" &
     #brand-home, keyboard Tab order + :focus-visible + skip-link non-occlusion.
@@ -163,7 +169,7 @@ def test_responsive_shell_overflow_overlap_targets_and_status(
         f"Unexpected #status-badge text at {width}x{height}: {badge_text!r}"
     )
 
-    for tab in ("scan", "urgent", "history"):
+    for tab in ("home", "scan", "urgent", "history"):
         page.locator(f'nav button[data-tab="{tab}"]').click()
         assert page.locator(f"#tab-{tab}").evaluate(
             "el => el.classList.contains('active')"
@@ -189,6 +195,7 @@ def test_responsive_shell_overflow_overlap_targets_and_status(
             """() => {
                 const selectors = [
                     '#brand-home',
+                    'nav button[data-tab="home"]',
                     'nav button[data-tab="scan"]',
                     'nav button[data-tab="history"]',
                     'nav button[data-tab="urgent"]',
@@ -222,6 +229,7 @@ def test_responsive_shell_overflow_overlap_targets_and_status(
         seen_selectors = {c["sel"] for c in controls}
         for required in (
             "#brand-home",
+            'nav button[data-tab="home"]',
             'nav button[data-tab="scan"]',
             'nav button[data-tab="history"]',
             'nav button[data-tab="urgent"]',
@@ -256,40 +264,91 @@ def test_responsive_shell_overflow_overlap_targets_and_status(
                     f"Overlap on tab={tab} at {width}x{height} between {a['sel']} {a} and {b['sel']} {b}"
                 )
 
+        if tab == "home":
+            home_targets = page.evaluate(
+                """() => {
+                    const selectors = [
+                        '#home-quick-go',
+                        '.home-quick-urgent',
+                        '.home-mode-btn',
+                        '.home-primary-cta',
+                        '.home-emergency-btn',
+                        '.home-faq-item summary',
+                    ];
+                    const items = [];
+                    for (const sel of selectors) {
+                        for (const el of document.querySelectorAll(sel)) {
+                            const r = el.getBoundingClientRect();
+                            items.push({
+                                sel,
+                                text: (el.textContent || '').trim().slice(0, 40),
+                                left: r.left,
+                                right: r.right,
+                                width: r.width,
+                                height: r.height,
+                                innerWidth: window.innerWidth,
+                            });
+                        }
+                    }
+                    return items;
+                }"""
+            )
+            assert home_targets, f"Expected Home interactive targets at {width}x{height}"
+            for t in home_targets:
+                assert t["width"] > 0 and t["height"] >= 44.0, (
+                    f"Home touch target {t['sel']} ({t['text']!r}) height {t['height']} < 44 at {width}x{height}"
+                )
+                assert t["left"] >= -0.5 and t["right"] <= t["innerWidth"] + 0.5, (
+                    f"Home element {t['sel']} ({t['text']!r}) escapes viewport at {width}x{height}: {t}"
+                )
+
 
 def test_navigation_aria_current_and_brand_home(page):
+    home_btn = page.locator('nav button[data-tab="home"]')
     scan_btn = page.locator('nav button[data-tab="scan"]')
     history_btn = page.locator('nav button[data-tab="history"]')
     urgent_btn = page.locator('nav button[data-tab="urgent"]')
 
-    assert scan_btn.get_attribute("aria-current") == "page"
+    assert home_btn.get_attribute("aria-current") == "page"
+    assert scan_btn.get_attribute("aria-current") is None
     assert history_btn.get_attribute("aria-current") is None
     assert urgent_btn.get_attribute("aria-current") is None
-    assert page.locator("#tab-scan").is_visible()
+    assert page.locator("#tab-home").is_visible()
+    assert not page.locator("#tab-scan").is_visible()
 
-    active_styles = scan_btn.evaluate(
+    active_styles = home_btn.evaluate(
         "el => ({ weight: parseInt(getComputedStyle(el).fontWeight, 10), shadow: getComputedStyle(el).boxShadow })"
     )
     assert active_styles["weight"] >= 700
     assert active_styles["shadow"] != "none"
 
+    scan_btn.click()
+    assert scan_btn.get_attribute("aria-current") == "page"
+    assert home_btn.get_attribute("aria-current") is None
+    assert history_btn.get_attribute("aria-current") is None
+    assert urgent_btn.get_attribute("aria-current") is None
+    assert page.locator("#tab-scan").is_visible()
+
     urgent_btn.click()
     assert urgent_btn.get_attribute("aria-current") == "page"
+    assert home_btn.get_attribute("aria-current") is None
     assert scan_btn.get_attribute("aria-current") is None
     assert history_btn.get_attribute("aria-current") is None
     assert page.locator("#tab-urgent").is_visible()
 
     history_btn.click()
     assert history_btn.get_attribute("aria-current") == "page"
+    assert home_btn.get_attribute("aria-current") is None
     assert scan_btn.get_attribute("aria-current") is None
     assert urgent_btn.get_attribute("aria-current") is None
     assert page.locator("#tab-history").is_visible()
 
     page.locator("#brand-home").click()
-    assert scan_btn.get_attribute("aria-current") == "page"
+    assert home_btn.get_attribute("aria-current") == "page"
+    assert scan_btn.get_attribute("aria-current") is None
     assert history_btn.get_attribute("aria-current") is None
     assert urgent_btn.get_attribute("aria-current") is None
-    assert page.locator("#tab-scan").is_visible()
+    assert page.locator("#tab-home").is_visible()
 
 
 @pytest.mark.parametrize("width,height", [(390, 844), (1280, 800)])
@@ -310,6 +369,7 @@ def test_keyboard_tab_order_focus_visible_and_skip_link(
     expected = [
         ("a.skip-link", "skip-link"),
         ("#brand-home", "brand-home"),
+        ('nav button[data-tab="home"]', "home"),
         ('nav button[data-tab="scan"]', "scan"),
         ('nav button[data-tab="history"]', "history"),
         ('nav button[data-tab="urgent"]', "urgent"),
@@ -388,6 +448,7 @@ def test_slice3_trust_strip_above_fold_and_how_it_works(page, live_server: str):
     for width, height in ((360, 780), (390, 844)):
         page.set_viewport_size({"width": width, "height": height})
         page.goto(live_server, wait_until="domcontentloaded")
+        page.locator('nav button[data-tab="scan"]').click()
 
         layout = page.evaluate(
             """() => {
@@ -424,6 +485,7 @@ def test_slice3_trust_strip_above_fold_and_how_it_works(page, live_server: str):
     # Check 1280x800: 4 columns on one row + How it works + .how-limitation
     page.set_viewport_size({"width": 1280, "height": 800})
     page.goto(live_server, wait_until="domcontentloaded")
+    page.locator('nav button[data-tab="scan"]').click()
     desktop_items = page.evaluate(
         """() => Array.from(document.querySelectorAll('#trust-strip .trust-item')).map(el => {
             const r = el.getBoundingClientRect();
@@ -444,11 +506,14 @@ def test_slice3_trust_strip_above_fold_and_how_it_works(page, live_server: str):
 
 # ------------------------------------------------------------------ Slice 4
 def test_slice4_scanner_hierarchy_results_defang_tamil_and_safe(page):
+    page.locator('nav button[data-tab="scan"]').click()
+    assert page.locator("#tab-scan").is_visible()
+
     # Shared Content Contract strings on Check tab
     assert (page.locator("#brand-home .brand-sub").text_content() or "").strip() == (
         "Pause. See the pressure. Take the next safe step."
     )
-    assert (page.locator("main#top h1").text_content() or "").strip() == (
+    assert (page.locator("#tab-scan h1").text_content() or "").strip() == (
         "Pause. See the pressure. Take the next safe step."
     )
 
@@ -715,3 +780,277 @@ def test_slice5_urgent_standalone_and_history_lifecycle(page, live_server: str):
     err_box.get_by_role("button", name="Try again").click()
     page.locator("#history-list .empty").wait_for(state="visible", timeout=5000)
     assert err_box.count() == 0
+
+
+# ------------------------------------------------------------------ Home Page (M4)
+def test_home_default_landing_and_overview_sections(page):
+    # 1) Home is default active landing view; Check, Urgent, History start inactive
+    home_btn = page.locator('nav button[data-tab="home"]')
+    assert home_btn.evaluate("el => el.classList.contains('active')")
+    assert home_btn.get_attribute("aria-current") == "page"
+    assert page.locator("#tab-home").evaluate("el => el.classList.contains('active')")
+    assert page.locator("#tab-home").is_visible()
+
+    for tab in ("scan", "urgent", "history"):
+        btn = page.locator(f'nav button[data-tab="{tab}"]')
+        assert not btn.evaluate("el => el.classList.contains('active')")
+        assert btn.get_attribute("aria-current") is None
+        assert not page.locator(f"#tab-{tab}").evaluate("el => el.classList.contains('active')")
+        assert not page.locator(f"#tab-{tab}").is_visible()
+
+    # 2) Visible Home <h1> & What Aegis is
+    assert (page.locator("#tab-home h1").text_content() or "").strip() == (
+        "Check First. Pause Before You Act."
+    )
+    home_text = page.locator("#tab-home").text_content() or ""
+    assert "India Scam & Pressure Intervention Assistant" in home_text
+    assert "advisory scam-interruption assistant for people in India" in home_text
+
+    # 3) India scam context section
+    ctx_heading = page.locator("#home-context-heading")
+    assert ctx_heading.is_visible()
+    assert page.locator(".home-context-card").count() == 6
+    for needle in (
+        "Digital Arrest",
+        "Fake Bank KYC",
+        "UPI Collect-Request",
+        "Off-Domain Brand",
+        "Task, Job & Instant-Loan",
+        "Multilingual & Obfuscated",
+    ):
+        assert needle in home_text, f"Missing India scam context topic: {needle!r}"
+
+    # 4) How local rules & optional AI work together
+    arch_heading = page.locator("#home-architecture-heading")
+    assert arch_heading.is_visible()
+    assert page.locator(".home-step-card").count() == 3
+    for needle in (
+        "Local Secret Redaction",
+        "Deterministic Rules & Lexical Inspection",
+        "Optional AI Context + Rules Fallback",
+    ):
+        assert needle in home_text, f"Missing architecture step: {needle!r}"
+
+    # 5) Limitations, honesty rules & FAQ accordion
+    lim_heading = page.locator("#home-limitations-heading")
+    assert lim_heading.is_visible()
+    honesty_card = page.locator(".home-honesty-card")
+    assert honesty_card.is_visible()
+    honesty_text = honesty_card.text_content() or ""
+    for needle in (
+        "Advisory only:",
+        "No deepfake voice or video detection:",
+        "Text analysis cannot verify a caller\u2019s identity or detect deepfake voice or video.",
+        "not proof this is genuine or safe.",
+        "No benchmark accuracy claims:",
+        "Synthetic demo scenarios:",
+        "Never enter secrets:",
+    ):
+        assert needle in honesty_text, f"Missing honesty rule: {needle!r}"
+
+    faq_items = page.locator(".home-faq-item")
+    assert faq_items.count() == 5
+    first_faq = faq_items.first
+    assert first_faq.get_attribute("open") is None
+    first_faq.locator("summary").click()
+    assert first_faq.get_attribute("open") is not None
+    first_faq.locator("summary").click()
+    assert first_faq.get_attribute("open") is None
+
+    # 6) MIT license & ScamLens attribution
+    attr_heading = page.locator("#home-attribution-heading")
+    assert attr_heading.is_visible()
+    attr_card = page.locator(".home-attribution-card")
+    assert attr_card.is_visible()
+    attr_text = attr_card.text_content() or ""
+    assert "MIT License" in attr_text
+    assert "Mohamed Parvez Maharoof" in attr_text
+    assert "ScamLens" in attr_text
+
+    scamlens_link = attr_card.locator(
+        'a[href="https://github.com/MOHAMEDPARVEZMAHAROOF/scamlens"]'
+    )
+    assert scamlens_link.count() == 1
+    assert scamlens_link.get_attribute("target") == "_blank"
+    assert {"noopener", "noreferrer"} <= set((scamlens_link.get_attribute("rel") or "").split())
+
+
+def test_home_english_only_and_safety_honesty_invariants(page, live_server: str):
+    home_text = page.locator("#tab-home").text_content() or ""
+    footer_text = page.locator(".site-footer").text_content() or ""
+
+    # 1) English-only static copy on #tab-home (zero Tamil Unicode script)
+    tamil_chars = [ch for ch in home_text if 0x0B80 <= ord(ch) <= 0x0BFF]
+    assert not tamil_chars, f"Unexpected Tamil script in #tab-home: {tamil_chars!r}"
+
+    # 2) Explicit deepfake & identity limitations, zero affirmative deepfake claims
+    assert (
+        "Text analysis cannot verify a caller\u2019s identity or detect deepfake voice or video."
+        in home_text
+    )
+    assert "Text analysis cannot detect deepfake voice or video." in footer_text
+    combined_lower = f"{home_text}\n{footer_text}".lower()
+    for forbidden in (
+        "detects deepfake",
+        "detect deepfake audio",
+        "ai voice detection",
+        "voice cloning detection",
+        "verifies caller identity",
+        "verify caller identity",
+    ):
+        assert forbidden not in combined_lower, f"Forbidden claim found: {forbidden!r}"
+
+    # 3) Zero "safe" guarantee wording (while allowing "not proof this is genuine or safe")
+    for guarantee_phrase in (
+        "guaranteed safe",
+        "100% safe",
+        "stay safe",
+        "confirmed safe",
+        "is safe",
+        "verdict: safe",
+        "trusted \u2014",
+    ):
+        assert guarantee_phrase not in combined_lower, (
+            f"Forbidden safety guarantee wording found: {guarantee_phrase!r}"
+        )
+    assert "not proof this is genuine or safe" in combined_lower
+
+    # 4) Low-risk Home preview card uses neutral slate styling (never green)
+    slate_card = page.locator(".home-example-slate")
+    assert slate_card.is_visible()
+    assert "No clear warning signs found \u2014 not proof this is genuine or safe." in (
+        slate_card.text_content() or ""
+    )
+    slate_colors = slate_card.evaluate(
+        """(el) => {
+            const pill = el.querySelector('.home-pill-slate');
+            return {
+                cardBg: getComputedStyle(el).backgroundColor,
+                cardBorder: getComputedStyle(el).borderTopColor,
+                pillBg: pill ? getComputedStyle(pill).backgroundColor : null,
+                pillInk: pill ? getComputedStyle(pill).color : null,
+            };
+        }"""
+    )
+    for label, cstr in slate_colors.items():
+        if not cstr:
+            continue
+        r, g, b = _parse_rgb(cstr)
+        assert not (g > r + 15 and g > b + 15), (
+            f"Low-risk Home preview {label} used green-dominant color {cstr}; must be neutral slate"
+        )
+
+    # 5) Clicking #home-quick-go never fetches submitted URLs or triggers /api/scan
+    requests: list[str] = []
+    page.on("request", lambda req: requests.append(req.url))
+
+    page.locator("#home-quick-input").fill("Check https://example.invalid/phish-test")
+    page.locator("#home-quick-go").click()
+
+    assert page.locator("#tab-scan").is_visible()
+    assert not any("/api/scan" in url for url in requests), (
+        f"#home-quick-go unexpectedly triggered /api/scan: {requests}"
+    )
+    assert not any("example.invalid" in url for url in requests), (
+        f"Outbound URL fetch triggered: {requests}"
+    )
+    assert all(url.startswith(live_server) for url in requests), (
+        f"Unexpected external network request: {requests}"
+    )
+
+
+def test_home_navigation_quick_launch_clue_cards_and_footer(page, live_server: str):
+    # 1) Home quick-launch: mode selection + draft transfer via click without auto-scan
+    post_scan_requests: list[str] = []
+    history_requests: list[str] = []
+
+    def _track_request(req) -> None:
+        if req.url.endswith("/api/scan"):
+            post_scan_requests.append(req.url)
+        elif "/api/scans" in req.url:
+            history_requests.append(req.url)
+
+    page.on("request", _track_request)
+
+    upi_home_btn = page.locator('.home-mode-btn[data-home-mode="upi"]')
+    call_home_btn = page.locator('.home-mode-btn[data-home-mode="call"]')
+    assert call_home_btn.get_attribute("aria-pressed") == "true"
+    assert call_home_btn.evaluate("el => el.classList.contains('active')")
+    assert upi_home_btn.get_attribute("aria-pressed") == "false"
+
+    upi_home_btn.click()
+    assert upi_home_btn.get_attribute("aria-pressed") == "true"
+    assert upi_home_btn.evaluate("el => el.classList.contains('active')")
+    assert call_home_btn.get_attribute("aria-pressed") == "false"
+    assert not call_home_btn.evaluate("el => el.classList.contains('active')")
+
+    draft = "  Someone sent a UPI collect request for Rs 5000  "
+    page.locator("#home-quick-input").fill(draft)
+    page.locator("#home-quick-go").click()
+
+    assert page.locator('nav button[data-tab="scan"]').get_attribute("aria-current") == "page"
+    assert page.locator("#tab-scan").is_visible()
+    assert (
+        page.locator('.channel-tab[data-mode="upi"]').get_attribute("aria-selected") == "true"
+    )
+    assert page.locator("#scan-input").input_value() == draft.strip()
+    assert (page.locator("#char-count").text_content() or "").strip() == f"{len(draft.strip())} / 8000"
+    assert page.evaluate("() => document.activeElement?.id === 'scan-input'")
+    assert page.locator("#result").evaluate("el => el.classList.contains('hidden')")
+    assert not post_scan_requests
+
+    # 2) Return via #brand-home (scrolls to top) and test Enter key in #home-quick-input
+    page.evaluate("() => window.scrollTo(0, 500)")
+    page.locator("#brand-home").click()
+    assert page.locator("#tab-home").is_visible()
+    assert page.locator('nav button[data-tab="home"]').get_attribute("aria-current") == "page"
+    page.wait_for_function("() => window.scrollY < 2", timeout=3000)
+
+    page.locator('.home-mode-btn[data-home-mode="offer"]').click()
+    page.locator("#home-quick-input").fill("  Part-time job fee Rs 999  ")
+    page.locator("#home-quick-input").press("Enter")
+    assert page.locator("#tab-scan").is_visible()
+    assert (
+        page.locator('.channel-tab[data-mode="offer"]').get_attribute("aria-selected") == "true"
+    )
+    assert page.locator("#scan-input").input_value() == "Part-time job fee Rs 999"
+    assert page.evaluate("() => document.activeElement?.id === 'scan-input'")
+    assert not post_scan_requests
+
+    # 3) Home clue card [data-home-jump-mode="link"]
+    page.locator("#brand-home").click()
+    page.locator('[data-home-jump-mode="link"]').click()
+    assert page.locator("#tab-scan").is_visible()
+    assert (
+        page.locator('.channel-tab[data-mode="link"]').get_attribute("aria-selected") == "true"
+    )
+    assert page.evaluate("() => document.activeElement?.id === 'scan-input'")
+
+    # 4) Home urgent CTA [data-home-tab="urgent"] scrolls to top & activates Urgent help
+    page.locator("#brand-home").click()
+    page.locator('.home-clue-urgent[data-home-tab="urgent"]').scroll_into_view_if_needed()
+    page.locator('.home-clue-urgent[data-home-tab="urgent"]').click()
+    assert page.locator("#tab-urgent").is_visible()
+    assert page.locator('nav button[data-tab="urgent"]').get_attribute("aria-current") == "page"
+    page.wait_for_function("() => window.scrollY < 2", timeout=3000)
+
+    # 5) Footer History link loads history & navigates cleanly
+    history_req_before = len(history_requests)
+    page.locator('[data-footer-tab="history"]').click()
+    assert page.locator("#tab-history").is_visible()
+    assert page.locator('nav button[data-tab="history"]').get_attribute("aria-current") == "page"
+    page.wait_for_function(
+        "() => Boolean(document.querySelector('#history-list .empty, #history-list .hitem'))",
+        timeout=5000,
+    )
+    assert len(history_requests) > history_req_before
+    page.wait_for_function("() => window.scrollY < 2", timeout=3000)
+
+    # 6) Footer Check & Home links navigate cleanly
+    page.locator('[data-footer-tab="scan"]').first.click()
+    assert page.locator("#tab-scan").is_visible()
+    assert page.locator('nav button[data-tab="scan"]').get_attribute("aria-current") == "page"
+
+    page.locator('[data-footer-tab="home"]').click()
+    assert page.locator("#tab-home").is_visible()
+    assert page.locator('nav button[data-tab="home"]').get_attribute("aria-current") == "page"
