@@ -1,107 +1,54 @@
-# ScamLens
+# Aegis — Scam & Pressure Intervention Assistant
 
-Paste a suspicious message, get a scam verdict — in English **and** Tamil.
+**Pause. Check what is happening. Take the next safe step.**
 
-ScamLens is a scam-message screening assistant built for users in India. It
-combines a **deterministic pre-screener** (regex artifact extraction +
-multilingual keyword lexicons) with an **LLM verdict** (NVIDIA Nemotron 3
-Super) that explains the trick in plain English, plus a deterministic Tamil
-explanation and an actionable safety checklist. When the LLM is unreachable,
-a weighted rules-based fallback still returns a verdict, so the tool never
-goes silent.
+Aegis is an AI-assisted scam-interruption assistant for people in India (English and தமிழ்). It helps someone on a pressured call or looking at a suspicious message pause, inspect verbatim evidence of manipulation tactics, and take a safer next step before transferring money or sharing sensitive details.
 
-Built for the **ForgeHacks Online 2026** hackathon, **AI + Cybersecurity**
-track.
+- **Live Frontend (Firebase Hosting):** https://aegis-hustle.web.app
+- **Source Repository:** https://github.com/ashishlabs-23/Aegis
 
-## The problem
+## What Aegis does
 
-KYC-expiry fraud, UPI collect-request tricks, "digital arrest" intimidation
-calls, and fake work-from-home job offers target millions of people in India
-every year — often in a mix of English, Hinglish, and Tamil. Most victims
-never get a second opinion before they act. ScamLens gives them one: paste
-the message, see what's wrong with it, and learn what to do next.
-
-## Features
-
-- **Paste-and-scan** — drop in an SMS, WhatsApp message, or call transcript.
-- **Deterministic pre-screener** — extracts URLs (flags shorteners), UPI IDs,
-  phone numbers, and OTP-like digit runs; matches English/Hinglish/Tamil-
-  transliteration keyword lexicons (urgency, fake authority, payment demands,
-  secrecy pressure, too-good offers).
-- **LLM verdict** — NVIDIA Nemotron 3 Super returns strict JSON: calibrated
-  `SAFE | SUSPICIOUS | SCAM` verdict, confidence, verbatim-quoted red flags,
-  a plain-English explanation of the trick, and a safety checklist.
-  The Tamil explanation is a deterministic human-written template matched to
-  the verdict — the model cannot reliably generate Tamil-script prose, so we
-  don't ask it to.
-- **Rules fallback** — if the LLM fails or returns garbage, a weighted-score
-  rules engine answers instead (`"mode": "rules"` vs `"mode": "llm"`).
-- **Scan history** — every scan is stored in SQLite and listed in the UI.
-- **Shareable text card** — `GET /api/card/{id}` renders a plain-text verdict
-  card you can forward to family members.
-- **Bilingual by design** — every result ships with an English explanation
-  (AI-generated) and a Tamil explanation (deterministic template).
+- **Multi-channel check hub** — tailored entry paths for suspicious calls, SMS/WhatsApp messages, links/URLs, UPI/payment requests, and job/prize offers, all routed through one unified screening pipeline (`POST /api/scan`).
+- **Behavioral Hook & Persuasion Detection** — identifies Cialdini-style manipulation triggers (*Manufactured Urgency*, *Authority Impersonation*, *Isolation & Secrecy*, *Payment / Credential / Remote-Access Demand*, *Too-Good-To-Be-True Lure*) with compound-hook scoring.
+- **Adversarial text normalization** — strips zero-width characters, normalizes Unicode/Cyrillic homoglyphs, and detects spaced/dotted obfuscations (`O.T.P`, `U P I`, `k-y-c`) while quoting exact verbatim phrases from the original input.
+- **Offline lexical URL & brand-impersonation analysis** — inspects links without ever fetching or visiting them; flags off-domain brand spoofing (`sbi`, `hdfc`, `icici`, `paytm`, `phonepe`, `rbi`, `uidai`, etc.), Damerau-Levenshtein typosquatting, Punycode (`xn--`), `@` userinfo spoofing, raw IP literals, high-risk TLDs, and URL shorteners.
+- **Calm intervention & urgent help** — replaces false "safe" guarantees with *"No clear warning signs found — not proof this is genuine or safe"*, provides ordered next steps, and includes an interactive **"Already sent money?"** branch surfacing **1930** and **https://cybercrime.gov.in/**.
+- **Privacy & offline resilience** — redacts OTP/card/Aadhaar-like digit runs before external LLM calls, supports opt-in browser scam-alert notifications, and falls back to the deterministic rules engine whenever no `NVIDIA_API_KEY` is configured.
 
 ## Tech stack
 
-- **Backend:** FastAPI, SQLite (stdlib `sqlite3`), vanilla JS frontend
-- **LLM:** NVIDIA Nemotron 3 Super (`nvidia/nemotron-3-super-120b-a12b`) via
-  the OpenAI-compatible chat-completions API at `integrate.api.nvidia.com`
-- **Pre-screener:** deterministic, stdlib-only (`scamlens/prescreen.py` +
-  keyword lists in `scamlens/lexicons.py`)
-- **Tests:** pytest, fully offline (the LLM is monkeypatched to fail so the
-  API tests always exercise the rules path)
+- **Backend:** FastAPI (`scamlens/app.py`), SQLite (`scamlens/db.py`) with optional Firestore REST persistence (`scamlens/firestore_store.py`)
+- **Frontend:** Vanilla HTML/CSS/JS (`web/`)
+- **LLM (optional):** NVIDIA Nemotron 3 Super (`nvidia/nemotron-3-super-120b-a12b`) via OpenAI-compatible chat-completions API (`NVIDIA_API_KEY` env var)
+- **Tests:** `pytest` (84 offline tests)
 
-## Quickstart
+## Local quickstart
 
 ```bash
-cd scamlens
-bash run.sh
+pip install -r requirements.txt
+uvicorn scamlens.app:app --host 127.0.0.1 --port 8000
 # open http://127.0.0.1:8000
 ```
 
-`run.sh` creates `.venv` on first run, installs `requirements.txt`, and
-serves the app with uvicorn. Scan data lives in `data/` (override with the
-`SCAMLENS_DATA` env var).
-
-To run the tests:
+Run tests:
 
 ```bash
-.venv/bin/python -m pytest tests/ -q
+python -m pytest tests/ -q
 ```
 
-## API overview
+## Deployment
 
-| Method | Path | Description |
-| ------ | ---- | ----------- |
-| `GET` | `/api/status` | Scan count, LLM availability, model label |
-| `POST` | `/api/scan` | `{"text": "..."}` → scan result (`id`, `verdict`, `confidence`, `red_flags`, `trick_en`, `trick_ta`, `checklist`, `mode`) |
-| `GET` | `/api/scans` | List recent scans (id, verdict, confidence, excerpt) |
-| `GET` | `/api/scans/{id}` | Full stored scan |
-| `DELETE` | `/api/scans/{id}` | Delete a scan |
-| `GET` | `/api/card/{id}` | Plain-text shareable verdict card |
+- **Render (Full-Stack Free Tier):** Connect this GitHub repository on Render as a **Blueprint** — [render.yaml](render.yaml) configures `pip install -r requirements.txt`, `uvicorn scamlens.app:app --host 0.0.0.0 --port $PORT`, and `/api/status` health checks.
+- **Firebase Hosting:** [firebase.json](firebase.json) deploys `web/` to `https://aegis-hustle.web.app` (with a client-side rules fallback when Cloud Functions are not enabled).
 
-`verdict` is one of `SAFE | SUSPICIOUS | SCAM`; `mode` is `llm` when the
-model answered or `rules` when the deterministic fallback did.
+## Limitations & honesty notes
 
-## Honesty notes
+- **Advisory only:** Aegis is an automated screening aid, not legal, financial, or identity-verification proof. It can miss scams or flag benign text.
+- **No deepfake detection claim:** Text analysis cannot detect deepfake voices or videos or verify a caller's real identity.
+- **No accuracy claims:** Detection rates have not been evaluated on a labelled benchmark dataset.
+- **Fictional demo fixtures:** Sample scenarios in `sample_inputs/` and the UI's fictional example chips are self-authored synthetic patterns, not real incidents.
 
-- **The six files in `sample_inputs/` are self-authored archetypes** of
-  publicly documented scam patterns (fake bank-KYC SMS, UPI collect-request
-  fraud, Tamil "digital arrest" intimidation, fake part-time job offer) plus
-  two genuine messages (a bank credit alert, a login OTP). They are
-  illustrative test fixtures — not real messages, not scraped data, and not
-  evidence of any real sender's behavior. Phone numbers, UPI IDs, and links
-  in them are fictional.
-- **Verdicts are advisory, not legal or financial advice.** ScamLens is an
-  automated screening aid. It can be wrong in both directions.
-- **No accuracy claims** are made about detection rates; the tool has not
-  been evaluated on a labeled dataset.
-- If you receive a genuinely suspicious message: verify through an official
-  channel (your bank's official app or a number from their official site —
-  never one from the message), never share OTPs/PINs/CVV, and report fraud
-  at [cybercrime.gov.in](https://cybercrime.gov.in) (helpline **1930**).
+## Attribution & License
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+This project is an adaptation of the MIT-licensed [ScamLens](https://github.com/MOHAMEDPARVEZMAHAROOF/scamlens) repository by **Mohamed Parvez Maharoof**. The original MIT license and copyright notices are retained in [LICENSE](LICENSE). Aegis adds the intervention-first UI, behavioral hook engine, adversarial normalization, offline lexical URL analyzer, privacy redaction, Firestore adapter, and deployment configurations.
