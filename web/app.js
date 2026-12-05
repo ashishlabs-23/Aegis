@@ -221,14 +221,27 @@ document.querySelectorAll("[data-home-tab], [data-footer-tab]").forEach((el) => 
   });
 });
 
+function apiFetch(path, opts) {
+  return fetch(API_BASE + path, Object.assign({credentials: "include"}, opts || {}));
+}
+
 /* ---------- channel mode switching ---------- */
 function selectMode(mode, shouldFocus) {
-  entryMode = ENTRY_COPY[mode] ? mode : "call";
+  const isGmail = mode === "gmail";
+  entryMode = isGmail ? "gmail" : (ENTRY_COPY[mode] ? mode : "call");
   document.querySelectorAll(".channel-tab").forEach((tab) => {
     const active = tab.dataset.mode === entryMode;
     tab.classList.toggle("active", active);
     tab.setAttribute("aria-selected", active ? "true" : "false");
   });
+  const textPane = $("text-scan-pane");
+  const gmailPane = $("gmail-panel");
+  if (textPane) textPane.classList.toggle("hidden", isGmail);
+  if (gmailPane) gmailPane.classList.toggle("hidden", !isGmail);
+  if (isGmail) {
+    refreshGmailUi();
+    return;
+  }
   const copy = ENTRY_COPY[entryMode];
   $("scan-label").textContent = copy.label;
   $("scan-helper").textContent = copy.helper;
@@ -322,13 +335,15 @@ function maybeNotifyScam(scan) {
 async function refreshStatus() {
   const badge = $("status-badge");
   try {
-    const s = await (await fetch(API_BASE + "/api/status")).json();
+    const s = await (await apiFetch("/api/status")).json();
     const storeTag = s.store ? " \u00b7 " + s.store : "";
     if (badge) {
       badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + storeTag;
       badge.dataset.state = s.llm ? "online" : "rules";
       badge.title = (s.llm ? "AI analysis enabled" : "Offline rules-based analysis active") + " (" + s.backend + ")";
     }
+    window.__aegisGmailState = {configured: !!s.gmail_configured, connected: !!s.gmail_connected};
+    refreshGmailUi();
     $("history-count").textContent = s.scans ? s.scans + " check" + (s.scans > 1 ? "s" : "") + " stored" : "No stored checks";
     const clearBtn = $("clear-history-btn");
     if (clearBtn) clearBtn.classList.toggle("hidden", !s.scans);
@@ -418,7 +433,7 @@ $("scan-btn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Checking for pressure tactics\u2026";
   try {
-    const r = await fetch(API_BASE + "/api/scan", {
+    const r = await apiFetch("/api/scan", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({text}),
@@ -695,7 +710,7 @@ async function copyCard(id) {
       if (!currentScan) throw new Error("advisory card unavailable");
       text = buildLocalAdvisoryCard(currentScan);
     } else {
-      const r = await fetch(API_BASE + "/api/card/" + encodeURIComponent(id));
+      const r = await apiFetch("/api/card/" + encodeURIComponent(id));
       if (!r.ok) throw new Error(await r.text());
       text = await r.text();
     }
@@ -736,7 +751,7 @@ if ($("clear-history-btn")) {
       return;
     }
     try {
-      const r = await fetch(API_BASE + "/api/scans", {method: "DELETE"});
+      const r = await apiFetch("/api/scans", {method: "DELETE"});
       if (!r.ok) throw new Error(await r.text());
       resetClearConfirm();
       toast("All local check history cleared.");
@@ -758,7 +773,7 @@ async function loadHistory() {
   list.appendChild(loading);
 
   try {
-    const r = await fetch(API_BASE + "/api/scans");
+    const r = await apiFetch("/api/scans");
     if (!r.ok) throw new Error(await r.text());
     const scans = await r.json();
     list.textContent = "";
@@ -804,7 +819,7 @@ async function loadHistory() {
       del.textContent = "Delete";
       del.addEventListener("click", async () => {
         try {
-          const delResp = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
+          const delResp = await apiFetch("/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
           if (!delResp.ok) throw new Error(await delResp.text());
           loadHistory();
           refreshStatus();
@@ -835,7 +850,7 @@ async function loadHistory() {
 
 async function openScan(id) {
   try {
-    const r = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(id));
+    const r = await apiFetch("/api/scans/" + encodeURIComponent(id));
     if (!r.ok) throw new Error(await r.text());
     const scan = await r.json();
     currentScan = scan;
@@ -845,3 +860,132 @@ async function openScan(id) {
     toast("Couldn\u2019t load check: " + (e.message || "network error"), true);
   }
 }
+
+/* ---------- Gmail read-only integration (Phase 1) ---------- */
+function refreshGmailUi() {
+  const st = window.__aegisGmailState || {configured: false, connected: false};
+  const connectBtn = $("gmail-connect-btn");
+  const refreshBtn = $("gmail-refresh-btn");
+  const disconnectBtn = $("gmail-disconnect-btn");
+  const note = $("gmail-status-note");
+  if (!connectBtn || !note) return;
+
+  if (!st.configured && !st.connected) {
+    note.textContent = "Gmail OAuth is not configured on this server yet (set GOOGLE_OAUTH_CLIENT_ID & GOOGLE_OAUTH_CLIENT_SECRET).";
+  } else if (st.connected) {
+    note.textContent = "Gmail connected (read-only). Pick one email below to scan a redacted copy.";
+  } else {
+    note.textContent = "Not connected. Click Connect Gmail to choose a single email for read-only scanning.";
+  }
+  connectBtn.classList.toggle("hidden", !!st.connected);
+  if (refreshBtn) refreshBtn.classList.toggle("hidden", !st.connected);
+  if (disconnectBtn) disconnectBtn.classList.toggle("hidden", !st.connected);
+}
+
+async function loadGmailMessages() {
+  const list = $("gmail-list");
+  if (!list) return;
+  list.textContent = "Loading recent emails\u2026";
+  try {
+    const r = await apiFetch("/api/gmail/messages");
+    if (!r.ok) throw new Error(await r.text());
+    const data = await r.json();
+    const msgs = data.messages || [];
+    list.textContent = "";
+    if (!msgs.length) {
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = "No recent messages found.";
+      list.appendChild(empty);
+      return;
+    }
+    msgs.forEach((m) => {
+      const row = document.createElement("div");
+      row.className = "gmail-item";
+      const meta = document.createElement("div");
+      meta.className = "gmail-meta";
+      const subj = document.createElement("div");
+      subj.className = "gmail-subj";
+      subj.textContent = m.subject || "(no subject)";
+      const from = document.createElement("div");
+      from.className = "gmail-from";
+      from.textContent = (m.from || "") + (m.date ? " \u00b7 " + m.date : "");
+      meta.append(subj, from);
+
+      const scanBtn = document.createElement("button");
+      scanBtn.type = "button";
+      scanBtn.className = "gmail-scan-btn";
+      scanBtn.textContent = "Scan this email";
+      scanBtn.addEventListener("click", () => scanGmailMessage(m.id, scanBtn));
+      row.append(meta, scanBtn);
+      list.appendChild(row);
+    });
+  } catch (e) {
+    list.textContent = "";
+    toast("Couldn\u2019t load Gmail messages: " + (e.message || "error"), true);
+  }
+}
+
+async function scanGmailMessage(id, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = "Scanning\u2026"; }
+  try {
+    const r = await apiFetch("/api/gmail/messages/" + encodeURIComponent(id) + "/scan", {method: "POST"});
+    if (!r.ok) throw new Error(await r.text());
+    const scan = await r.json();
+    currentScan = scan;
+    renderResult(scan);
+    maybeNotifyScam(scan);
+    refreshStatus();
+  } catch (e) {
+    toast("Email scan failed: " + (e.message || "error"), true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "Scan this email"; }
+  }
+}
+
+if ($("gmail-connect-btn")) {
+  $("gmail-connect-btn").addEventListener("click", async () => {
+    try {
+      const r = await apiFetch("/api/gmail/connect");
+      if (!r.ok) throw new Error(await r.text());
+      const data = await r.json();
+      if (data.auth_url) window.location.href = data.auth_url;
+    } catch (e) {
+      toast("Gmail connect unavailable: " + (e.message || "error"), true);
+    }
+  });
+}
+
+if ($("gmail-refresh-btn")) {
+  $("gmail-refresh-btn").addEventListener("click", loadGmailMessages);
+}
+
+if ($("gmail-disconnect-btn")) {
+  $("gmail-disconnect-btn").addEventListener("click", async () => {
+    try {
+      const r = await apiFetch("/api/gmail/disconnect", {method: "POST"});
+      if (!r.ok) throw new Error(await r.text());
+      const list = $("gmail-list");
+      if (list) list.textContent = "";
+      toast("Gmail disconnected and Gmail data deleted.");
+      refreshStatus();
+    } catch (e) {
+      toast("Disconnect failed: " + (e.message || "error"), true);
+    }
+  });
+}
+
+(function handleOAuthReturn() {
+  try {
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("tab") === "scan") {
+      showTab("scan");
+      if (qs.get("gmail") === "connected") {
+        selectMode("gmail", false);
+        loadGmailMessages();
+      }
+    }
+  } catch (e) {
+    /* ignore */
+  }
+})();

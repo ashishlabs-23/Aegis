@@ -401,3 +401,75 @@ class TestAPI:
         assert root.status_code == 200
         assert root.json()["service"] == "Aegis API"
         assert client.get("/style.css").status_code == 404
+
+    def test_per_user_session_isolation(self, monkeypatch, tmp_path):
+        client_a = _fresh_client(monkeypatch, tmp_path)
+        app_module = importlib.import_module("scamlens.app")
+        from fastapi.testclient import TestClient
+        client_b = TestClient(app_module.app)
+
+        created_a = _post_scan(client_a, "URGENT: account blocked!")
+        scan_id = created_a["id"]
+        assert any(s["id"] == scan_id for s in client_a.get("/api/scans").json())
+
+        # User B has a separate session cookie and cannot see, fetch, or delete User A's scan
+        assert client_b.get("/api/scans").json() == []
+        assert client_b.get(f"/api/scans/{scan_id}").status_code == 404
+        assert client_b.delete(f"/api/scans/{scan_id}").status_code == 404
+        assert client_b.get(f"/api/card/{scan_id}").status_code == 404
+
+    def test_gmail_oauth_scan_and_disconnect_flow(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "demo-client-id")
+        monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", "demo-client-secret")
+        monkeypatch.setenv("AEGIS_FRONTEND_URL", "http://127.0.0.1:8000")
+        client = _fresh_client(monkeypatch, tmp_path)
+        gmail_mod = importlib.import_module("scamlens.gmail")
+
+        # 1. Connect returns auth_url with gmail.readonly scope
+        conn_resp = client.get("/api/gmail/connect")
+        assert conn_resp.status_code == 200
+        auth_url = conn_resp.json()["auth_url"]
+        assert "gmail.readonly" in auth_url
+
+        import urllib.parse
+        state = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)["state"][0]
+
+        # 2. Mock token exchange, message list, and single-message fetch
+        monkeypatch.setattr(gmail_mod, "exchange_code", lambda code, redir=None: {
+            "access_token": "acc-123", "refresh_token": "ref-456", "expires_in": 3600,
+        })
+        cb = client.get(f"/api/gmail/callback?code=authcode&state={state}", follow_redirects=False)
+        assert cb.status_code in (302, 307)
+        assert "gmail=connected" in cb.headers["location"]
+        assert client.get("/api/status").json()["gmail_connected"] is True
+
+        monkeypatch.setattr(gmail_mod, "list_messages", lambda acc, max_results=12: [
+            {"id": "m1", "subject": "Urgent KYC", "from": "SBI <scam@evil.example>", "date": "2026-12-05", "snippet": "Update KYC"}
+        ])
+        msgs = client.get("/api/gmail/messages")
+        assert msgs.status_code == 200
+        assert msgs.json()["messages"][0]["id"] == "m1"
+
+        monkeypatch.setattr(gmail_mod, "fetch_message", lambda acc, mid: {
+            "id": mid,
+            "subject": "Urgent KYC",
+            "from": "SBI Support <scam@evil.example>",
+            "reply_to": "reply@other.example",
+            "body_text": "URGENT: Your account blocked! Share OTP 482910 immediately at bit.ly/demo-kyc",
+            "header_cues": gmail_mod._extract_header_cues("SBI Support <scam@evil.example>", "reply@other.example"),
+        })
+        scanned = client.post("/api/gmail/messages/m1/scan")
+        assert scanned.status_code == 200
+        body = scanned.json()
+        assert body["verdict"] == "SCAM"
+        assert any(f["category"] == "sender mismatch" for f in body["red_flags"])
+        # Raw OTP must not be stored in summary text
+        stored = client.get(f"/api/scans/{body['id']}").json()
+        assert "482910" not in stored["text"]
+
+        # 3. Disconnect revokes/deletes token and deletes Gmail-sourced scans
+        monkeypatch.setattr(gmail_mod, "revoke_token", lambda tok: None)
+        disc = client.post("/api/gmail/disconnect")
+        assert disc.status_code == 200
+        assert client.get("/api/status").json()["gmail_connected"] is False
+        assert client.get(f"/api/scans/{body['id']}").status_code == 404

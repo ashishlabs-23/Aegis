@@ -47,29 +47,14 @@
         </p>
       </div>
 
-      <div class="home-quick-launch" role="region" aria-label="Quick check launcher">
-        <div class="home-mode-row" role="group" aria-label="Select interaction type">
-          <button type="button" class="home-mode-btn active" data-home-mode="call" aria-pressed="true">Suspicious Call</button>
-          <button type="button" class="home-mode-btn" data-home-mode="message" aria-pressed="false">SMS / WhatsApp</button>
-          <button type="button" class="home-mode-btn" data-home-mode="link" aria-pressed="false">Link / URL</button>
-          <button type="button" class="home-mode-btn" data-home-mode="upi" aria-pressed="false">UPI / Payment</button>
-          <button type="button" class="home-mode-btn" data-home-mode="offer" aria-pressed="false">Job / Offer</button>
-        </div>
-
-        <div class="home-quick-bar">
-          <label for="home-quick-input" class="sr-only">Describe the interaction or paste a message</label>
-          <input type="text" id="home-quick-input" maxlength="8000"
-            placeholder="Describe what the caller is asking, or paste a suspicious message…">
-          <div class="home-quick-actions">
-            <button type="button" id="home-quick-go" class="home-quick-go">Continue to Check</button>
-            <button type="button" class="home-quick-urgent" data-home-tab="urgent">Already sent money? Urgent help</button>
-          </div>
-        </div>
-
-        <p class="home-secret-note">
-          Never enter an OTP, PIN, password, CVV, or full ID number. Links are inspected as text and never fetched.
-        </p>
+      <div class="home-hero-actions" role="region" aria-label="Primary actions">
+        <button type="button" class="home-primary-cta" data-home-tab="scan">Check an Interaction</button>
+        <button type="button" class="home-secondary-cta" data-home-jump-mode="gmail">Check an Email (Gmail)</button>
+        <button type="button" class="home-quick-urgent" data-home-tab="urgent">Already sent money? Urgent help</button>
       </div>
+      <p class="home-secret-note">
+        Never enter an OTP, PIN, password, CVV, or full ID number. Links are inspected as text and never fetched.
+      </p>
 
       <div class="home-quick-answer">
         <div class="home-quick-answer-head">
@@ -463,38 +448,54 @@
           <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="link">Link / URL</button>
           <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="upi">UPI / Payment</button>
           <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="offer">Job / Offer</button>
+          <button type="button" role="tab" aria-selected="false" class="channel-tab" data-mode="gmail">Gmail Email</button>
         </div>
 
-        <div class="workspace-head">
-          <label id="scan-label" for="scan-input">What is the caller asking you to do?</label>
-          <span id="char-count" class="char-count">0 / 8000</span>
-        </div>
-        <p id="scan-helper" class="field-helper">
-          Describe what the caller is saying — you don’t need a full transcript.
-        </p>
-        <p class="secrets-cue" id="secrets-cue">You can paste words, not secrets — never enter OTPs, PINs, passwords, CVVs, or full ID numbers.</p>
+        <div id="text-scan-pane">
+          <div class="workspace-head">
+            <label id="scan-label" for="scan-input">What is the caller asking you to do?</label>
+            <span id="char-count" class="char-count">0 / 8000</span>
+          </div>
+          <p id="scan-helper" class="field-helper">
+            Describe what the caller is saying — you don’t need a full transcript.
+          </p>
+          <p class="secrets-cue" id="secrets-cue">You can paste words, not secrets — never enter OTPs, PINs, passwords, CVVs, or full ID numbers.</p>
 
-        <textarea id="scan-input" rows="5" maxlength="8000"
-          placeholder="Describe what the caller is asking, or paste the suspicious message…"></textarea>
+          <textarea id="scan-input" rows="5" maxlength="8000"
+            placeholder="Describe what the caller is asking, or paste the suspicious message…"></textarea>
 
-        <!-- FICTIONAL DEMO SCENARIOS (P1.1) -->
-        <div class="demo-bar">
-          <span class="demo-label">Try a fictional example: (synthetic demos)</span>
-          <div class="demo-chips">
-            <button type="button" class="demo-chip" data-demo="arrest">Fake CBI “digital arrest”</button>
-            <button type="button" class="demo-chip" data-demo="kyc">Fake bank KYC SMS</button>
-            <button type="button" class="demo-chip" data-demo="upi">UPI collect-request trap</button>
-            <button type="button" class="demo-chip" data-demo="job">Fake part-time job fee</button>
-            <button type="button" class="demo-chip" data-demo="benign">Genuine bank alert</button>
+          <!-- FICTIONAL DEMO SCENARIOS (P1.1) -->
+          <div class="demo-bar">
+            <span class="demo-label">Try a fictional example: (synthetic demos)</span>
+            <div class="demo-chips">
+              <button type="button" class="demo-chip" data-demo="arrest">Fake CBI “digital arrest”</button>
+              <button type="button" class="demo-chip" data-demo="kyc">Fake bank KYC SMS</button>
+              <button type="button" class="demo-chip" data-demo="upi">UPI collect-request trap</button>
+              <button type="button" class="demo-chip" data-demo="job">Fake part-time job fee</button>
+              <button type="button" class="demo-chip" data-demo="benign">Genuine bank alert</button>
+            </div>
+          </div>
+
+          <div class="scan-row">
+            <div class="lang-toggle" role="group" aria-label="Explanation language">
+              <button type="button" data-lang="en" class="active" aria-pressed="true">English</button>
+              <button type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
+            </div>
+            <button type="button" id="scan-btn">Check this interaction</button>
           </div>
         </div>
 
-        <div class="scan-row">
-          <div class="lang-toggle" role="group" aria-label="Explanation language">
-            <button type="button" data-lang="en" class="active" aria-pressed="true">English</button>
-            <button type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
+        <div id="gmail-panel" class="gmail-panel hidden" role="region" aria-label="Read-only Gmail email scanner">
+          <p class="field-helper">
+            Read-only, user-selected scanning: connect Gmail, pick <strong>one</strong> email to scan a redacted copy, and disconnect anytime. Aegis never reads your inbox automatically or modifies emails.
+          </p>
+          <div class="gmail-actions">
+            <button type="button" id="gmail-connect-btn" class="gmail-connect-btn">Connect Gmail (read-only)</button>
+            <button type="button" id="gmail-refresh-btn" class="btn-ghost hidden">Load recent emails</button>
+            <button type="button" id="gmail-disconnect-btn" class="btn-ghost-danger hidden">Disconnect &amp; delete Gmail data</button>
           </div>
-          <button type="button" id="scan-btn">Check this interaction</button>
+          <p id="gmail-status-note" class="muted"></p>
+          <div id="gmail-list" class="gmail-list"></div>
         </div>
 
         <p class="privacy-note">

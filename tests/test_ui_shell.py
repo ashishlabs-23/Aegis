@@ -631,7 +631,10 @@ def test_slice4_scanner_hierarchy_results_defang_tamil_and_safe(page):
 
     # 2) data-demo="kyc" -> URL defanging across entire #result
     page.locator('.demo-chip[data-demo="kyc"]').click()
-    page.locator("#result .verdict-banner.v-scam").wait_for(state="visible", timeout=5000)
+    page.wait_for_function(
+        "() => (document.getElementById('result')?.textContent || '').includes('hxxps://bit.ly/demo-kyc-check')",
+        timeout=5000,
+    )
     kyc_result_text = page.locator("#result").text_content() or ""
     assert "hxxps://bit.ly/demo-kyc-check" in kyc_result_text
     assert "https://bit.ly/demo-kyc-check" not in kyc_result_text
@@ -940,19 +943,16 @@ def test_home_english_only_and_safety_honesty_invariants(page, live_server: str)
             f"Low-risk Home preview {label} used green-dominant color {cstr}; must be neutral slate"
         )
 
-    # 5) Clicking #home-quick-go never fetches submitted URLs or triggers /api/scan
+    # 5) Home has no inline scanner input; primary CTA navigates to Check without triggering /api/scan
+    assert page.locator("#home-quick-input").count() == 0
     requests: list[str] = []
     page.on("request", lambda req: requests.append(req.url))
 
-    page.locator("#home-quick-input").fill("Check https://example.invalid/phish-test")
-    page.locator("#home-quick-go").click()
+    page.locator('.home-hero-actions [data-home-tab="scan"]').click()
 
     assert page.locator("#tab-scan").is_visible()
     assert not any("/api/scan" in url for url in requests), (
-        f"#home-quick-go unexpectedly triggered /api/scan: {requests}"
-    )
-    assert not any("example.invalid" in url for url in requests), (
-        f"Outbound URL fetch triggered: {requests}"
+        f"Home CTA unexpectedly triggered /api/scan: {requests}"
     )
     assert all(url.startswith(live_server) for url in requests), (
         f"Unexpected external network request: {requests}"
@@ -960,7 +960,7 @@ def test_home_english_only_and_safety_honesty_invariants(page, live_server: str)
 
 
 def test_home_navigation_quick_launch_clue_cards_and_footer(page, live_server: str):
-    # 1) Home quick-launch: mode selection + draft transfer via click without auto-scan
+    # 1) Home CTA buttons navigate to Check / Gmail / Urgent help without triggering /api/scan
     post_scan_requests: list[str] = []
     history_requests: list[str] = []
 
@@ -972,53 +972,21 @@ def test_home_navigation_quick_launch_clue_cards_and_footer(page, live_server: s
 
     page.on("request", _track_request)
 
-    upi_home_btn = page.locator('.home-mode-btn[data-home-mode="upi"]')
-    call_home_btn = page.locator('.home-mode-btn[data-home-mode="call"]')
-    assert call_home_btn.get_attribute("aria-pressed") == "true"
-    assert call_home_btn.evaluate("el => el.classList.contains('active')")
-    assert upi_home_btn.get_attribute("aria-pressed") == "false"
-
-    upi_home_btn.click()
-    assert upi_home_btn.get_attribute("aria-pressed") == "true"
-    assert upi_home_btn.evaluate("el => el.classList.contains('active')")
-    assert call_home_btn.get_attribute("aria-pressed") == "false"
-    assert not call_home_btn.evaluate("el => el.classList.contains('active')")
-
-    draft = "  Someone sent a UPI collect request for Rs 5000  "
-    page.locator("#home-quick-input").fill(draft)
-    page.locator("#home-quick-go").click()
-
+    page.locator('.home-hero-actions [data-home-jump-mode="gmail"]').click()
     assert page.locator('nav button[data-tab="scan"]').get_attribute("aria-current") == "page"
     assert page.locator("#tab-scan").is_visible()
-    assert (
-        page.locator('.channel-tab[data-mode="upi"]').get_attribute("aria-selected") == "true"
-    )
-    assert page.locator("#scan-input").input_value() == draft.strip()
-    assert (page.locator("#char-count").text_content() or "").strip() == f"{len(draft.strip())} / 8000"
-    assert page.evaluate("() => document.activeElement?.id === 'scan-input'")
-    assert page.locator("#result").evaluate("el => el.classList.contains('hidden')")
+    assert page.locator('.channel-tab[data-mode="gmail"]').get_attribute("aria-selected") == "true"
+    assert page.locator("#gmail-panel").is_visible()
     assert not post_scan_requests
 
-    # 2) Return via #brand-home (scrolls to top) and test Enter key in #home-quick-input
+    # 2) Return via #brand-home (scrolls to top)
     page.evaluate("() => window.scrollTo(0, 500)")
     page.locator("#brand-home").click()
     assert page.locator("#tab-home").is_visible()
     assert page.locator('nav button[data-tab="home"]').get_attribute("aria-current") == "page"
     page.wait_for_function("() => window.scrollY < 2", timeout=3000)
 
-    page.locator('.home-mode-btn[data-home-mode="offer"]').click()
-    page.locator("#home-quick-input").fill("  Part-time job fee Rs 999  ")
-    page.locator("#home-quick-input").press("Enter")
-    assert page.locator("#tab-scan").is_visible()
-    assert (
-        page.locator('.channel-tab[data-mode="offer"]').get_attribute("aria-selected") == "true"
-    )
-    assert page.locator("#scan-input").input_value() == "Part-time job fee Rs 999"
-    assert page.evaluate("() => document.activeElement?.id === 'scan-input'")
-    assert not post_scan_requests
-
     # 3) Home clue card [data-home-jump-mode="link"]
-    page.locator("#brand-home").click()
     page.locator('[data-home-jump-mode="link"]').click()
     assert page.locator("#tab-scan").is_visible()
     assert (

@@ -59,6 +59,8 @@ def _request(method: str, url: str, body: dict | None = None) -> dict:
 def _to_fields(doc: dict[str, Any]) -> dict[str, Any]:
     return {
         "fields": {
+            "owner_id": {"stringValue": str(doc.get("owner_id", ""))},
+            "source": {"stringValue": str(doc.get("source", "manual"))},
             "text": {"stringValue": str(doc["text"])},
             "verdict": {"stringValue": str(doc["verdict"])},
             "confidence": {"doubleValue": float(doc["confidence"])},
@@ -91,6 +93,8 @@ def _from_doc(raw_doc: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "id": doc_id,
+        "owner_id": _s("owner_id"),
+        "source": _s("source") or "manual",
         "text": _s("text"),
         "verdict": _s("verdict"),
         "confidence": _d("confidence"),
@@ -104,9 +108,11 @@ def _from_doc(raw_doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def save_scan(text: str, result: dict[str, Any]) -> str:
+def save_scan(text: str, result: dict[str, Any], owner_id: str = "", source: str = "manual") -> str:
     _, project = _credentials_and_project()
     payload = _to_fields({
+        "owner_id": owner_id,
+        "source": source,
         "text": text,
         "verdict": result["verdict"],
         "confidence": result["confidence"],
@@ -122,42 +128,50 @@ def save_scan(text: str, result: dict[str, Any]) -> str:
     return created["name"].rsplit("/", 1)[-1]
 
 
-def list_scans(limit: int = 50) -> list[dict[str, Any]]:
+def list_scans(limit: int = 50, owner_id: str | None = None) -> list[dict[str, Any]]:
     _, project = _credentials_and_project()
     res = _request(
         "GET",
         f"{_base_url(project)}/{_COLLECTION}?pageSize={int(limit)}&orderBy=created_at%20desc",
     )
     docs = [_from_doc(d) for d in res.get("documents", [])]
+    if owner_id is not None:
+        docs = [d for d in docs if d.get("owner_id", "") == owner_id]
     return [
         {
             "id": d["id"],
             "verdict": d["verdict"],
             "confidence": d["confidence"],
             "excerpt": d["text"][:120],
+            "source": d.get("source", "manual"),
             "created_at": d["created_at"],
         }
         for d in docs
     ]
 
 
-def count_scans() -> int:
-    return len(list_scans(limit=100))
+def count_scans(owner_id: str | None = None) -> int:
+    return len(list_scans(limit=100, owner_id=owner_id))
 
 
-def get_scan(scan_id: str) -> dict[str, Any] | None:
+def get_scan(scan_id: str, owner_id: str | None = None) -> dict[str, Any] | None:
     _, project = _credentials_and_project()
     try:
         raw = _request("GET", f"{_base_url(project)}/{_COLLECTION}/{scan_id}")
-        return _from_doc(raw)
+        doc = _from_doc(raw)
+        if owner_id is not None and doc.get("owner_id", "") != owner_id:
+            return None
+        return doc
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return None
         raise
 
 
-def delete_scan(scan_id: str) -> bool:
+def delete_scan(scan_id: str, owner_id: str | None = None) -> bool:
     _, project = _credentials_and_project()
+    if owner_id is not None and get_scan(scan_id, owner_id=owner_id) is None:
+        return False
     try:
         _request("DELETE", f"{_base_url(project)}/{_COLLECTION}/{scan_id}")
         return True
@@ -167,6 +181,8 @@ def delete_scan(scan_id: str) -> bool:
         raise
 
 
-def clear_scans() -> None:
-    for item in list_scans(limit=100):
+def clear_scans(owner_id: str | None = None, source: str | None = None) -> None:
+    for item in list_scans(limit=100, owner_id=owner_id):
+        if source is not None and item.get("source") != source:
+            continue
         delete_scan(str(item["id"]))
