@@ -7,8 +7,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, StrictStr
 
 from . import db, firestore_store, llm, prescreen
 
@@ -44,33 +45,47 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-if WEB.exists():
+def _serve_ui() -> bool:
+    return os.environ.get("AEGIS_SERVE_UI", "1") == "1"
+
+
+if WEB.exists() and _serve_ui():
     app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
 @app.get("/style.css")
 def stylesheet():
+    if not _serve_ui():
+        raise HTTPException(404, "Frontend is hosted separately.")
     return FileResponse(WEB / "style.css")
 
 
 @app.get("/app.js")
 def script():
+    if not _serve_ui():
+        raise HTTPException(404, "Frontend is hosted separately.")
     return FileResponse(WEB / "app.js")
 
 MAX_TEXT = 8000
 VALID_VERDICTS = {"SAFE", "SUSPICIOUS", "SCAM"}
 
 
+class ScanRequest(BaseModel):
+    text: StrictStr
+
+
 # ------------------------------------------------------------------ pages
 @app.get("/")
 def home():
     index = WEB / "index.html"
-    if index.exists():
+    if _serve_ui() and index.exists():
         return FileResponse(index)
-    return HTMLResponse(
-        "<html><body><h1>ScamLens backend</h1>"
-        "<p>Frontend (web/index.html) is not built yet. API is live at "
-        "<code>/api/status</code>.</p></body></html>")
+    return JSONResponse({
+        "service": "Aegis API",
+        "status": "ok",
+        "frontend": "https://aegis-hustle.web.app",
+        "endpoints": ["/api/status", "/api/scan", "/api/scans", "/api/card/{id}"],
+    })
 
 
 # ------------------------------------------------------------------ helpers
@@ -164,12 +179,15 @@ def _verdict_for(text: str) -> dict:
 # ------------------------------------------------------------------ API
 @app.get("/api/status")
 def status():
+    llm_ok = llm.configured()
     store = "sqlite"
+    store_error = None
     if firestore_store.enabled():
         try:
             scans = firestore_store.count_scans()
             store = "firestore"
-        except Exception:
+        except Exception as exc:
+            store_error = type(exc).__name__
             scans = None
     else:
         scans = None
@@ -179,24 +197,36 @@ def status():
             scans = conn.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
         finally:
             conn.close()
-    return {"scans": scans, "llm": llm.configured(),
-            "backend": llm.backend_label(), "store": store}
+    resp = {
+        "scans": scans,
+        "llm": llm_ok,
+        "llm_configured": llm_ok,
+        "mode_default": "llm_with_rules_fallback" if llm_ok else "rules_only",
+        "backend": llm.backend_label(),
+        "store": store,
+    }
+    if store_error:
+        resp["store_error"] = store_error
+    return resp
 
 
 @app.post("/api/scan")
-def scan(body: dict):
-    text = (body.get("text") or "").strip()
+def scan(body: ScanRequest):
+    text = body.text.strip()
     if not text:
         raise HTTPException(400, "Empty text.")
     if len(text) > MAX_TEXT:
-        text = text[:MAX_TEXT]
+        raise HTTPException(
+            413,
+            f"Input exceeds maximum length of {MAX_TEXT} characters (got {len(text)}).",
+        )
     result = _verdict_for(text)
     if firestore_store.enabled():
         try:
             scan_id = firestore_store.save_scan(text, result)
             return {"id": scan_id, **result}
         except Exception:
-            pass
+            raise HTTPException(503, "Cloud storage unavailable; scan not saved.")
     conn = db.connect(DB)
     try:
         cur = conn.execute(
@@ -221,7 +251,7 @@ def scans():
         try:
             return firestore_store.list_scans(limit=50)
         except Exception:
-            pass
+            raise HTTPException(503, "Cloud storage unavailable.")
     conn = db.connect(DB)
     try:
         rows = conn.execute(
@@ -240,10 +270,11 @@ def get_scan(scan_id: str):
     if firestore_store.enabled():
         try:
             doc = firestore_store.get_scan(scan_id)
-            if doc:
-                return doc
         except Exception:
-            pass
+            raise HTTPException(503, "Cloud storage unavailable.")
+        if not doc:
+            raise HTTPException(404, "Scan not found.")
+        return doc
     try:
         sid = int(scan_id)
     except ValueError:
@@ -268,8 +299,9 @@ def clear_scans():
     if firestore_store.enabled():
         try:
             firestore_store.clear_scans()
+            return {"ok": True}
         except Exception:
-            pass
+            raise HTTPException(503, "Cloud storage unavailable.")
     conn = db.connect(DB)
     try:
         conn.execute("DELETE FROM scans")
@@ -283,17 +315,22 @@ def clear_scans():
 def delete_scan(scan_id: str):
     if firestore_store.enabled():
         try:
-            firestore_store.delete_scan(scan_id)
+            deleted = firestore_store.delete_scan(scan_id)
         except Exception:
-            pass
+            raise HTTPException(503, "Cloud storage unavailable.")
+        if not deleted:
+            raise HTTPException(404, "Scan not found.")
+        return {"ok": True}
     try:
         sid = int(scan_id)
     except ValueError:
-        return {"ok": True}
+        raise HTTPException(404, "Scan not found.")
     conn = db.connect(DB)
     try:
-        conn.execute("DELETE FROM scans WHERE id=?", (sid,))
+        cur = conn.execute("DELETE FROM scans WHERE id=?", (sid,))
         conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Scan not found.")
     finally:
         conn.close()
     return {"ok": True}

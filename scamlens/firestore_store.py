@@ -156,13 +156,15 @@ def get_scan(scan_id: str) -> dict[str, Any] | None:
         raise
 
 
-def delete_scan(scan_id: str) -> None:
+def delete_scan(scan_id: str) -> bool:
     _, project = _credentials_and_project()
     try:
         _request("DELETE", f"{_base_url(project)}/{_COLLECTION}/{scan_id}")
+        return True
     except urllib.error.HTTPError as exc:
-        if exc.code != 404:
-            raise
+        if exc.code == 404:
+            return False
+        raise
 
 
 def clear_scans() -> None:

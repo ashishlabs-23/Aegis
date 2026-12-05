@@ -372,3 +372,32 @@ class TestAPI:
         assert "1234 5678 9012" not in red
         assert "[REDACTED_CODE]" in red
         assert "[REDACTED_ID_OR_CARD]" in red
+
+    def test_scan_validation_empty_oversized_and_malformed(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        assert client.post("/api/scan", json={"text": "   "}).status_code == 400
+        assert client.post("/api/scan", json={"text": "a" * 8001}).status_code == 413
+        assert client.post("/api/scan", json={}).status_code == 422
+        assert client.post("/api/scan", json={"text": 12345}).status_code == 422
+
+    def test_missing_and_invalid_scan_ids_return_404(self, monkeypatch, tmp_path):
+        client = _fresh_client(monkeypatch, tmp_path)
+        for bad_id in ("99999", "not-an-id"):
+            assert client.get(f"/api/scans/{bad_id}").status_code == 404
+            assert client.delete(f"/api/scans/{bad_id}").status_code == 404
+            assert client.get(f"/api/card/{bad_id}").status_code == 404
+
+    def test_status_contract_and_backend_only_mode(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("AEGIS_SERVE_UI", "0")
+        client = _fresh_client(monkeypatch, tmp_path)
+        st = client.get("/api/status")
+        assert st.status_code == 200
+        data = st.json()
+        assert "llm_configured" in data
+        assert data["mode_default"] in ("rules_only", "llm_with_rules_fallback")
+        assert data["store"] == "sqlite"
+
+        root = client.get("/")
+        assert root.status_code == 200
+        assert root.json()["service"] == "Aegis API"
+        assert client.get("/style.css").status_code == 404

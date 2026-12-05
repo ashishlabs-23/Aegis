@@ -9,6 +9,8 @@ services:
     envVars:
       - key: SCAMLENS_DATA
         value: /tmp/aegis-data
+      - key: AEGIS_SERVE_UI
+        value: "0"
       - key: PYTHON_VERSION
         value: 3.12.8
       - key: NVIDIA_API_KEY

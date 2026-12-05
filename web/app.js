@@ -428,7 +428,7 @@ function renderResult(scan) {
 
   /* 5. Already sent money? branch */
   const branch = document.createElement("div");
-  branch.className = "urgent-branch";
+  branch.className = scan.verdict === "SCAM" ? "urgent-branch urgent-highlight" : "urgent-branch";
   const bq = document.createElement("p");
   bq.className = "urgent-branch-q";
   bq.textContent = "Have you already transferred money or shared banking details?";
