@@ -16,27 +16,27 @@ let alertsEnabled = false;
 const ENTRY_COPY = {
   call: {
     label: "What is the caller asking you to do?",
-    helper: "Describe what the caller is saying \u2014 you don\u2019t need a full transcript.",
+    helper: "Describe what the caller is asking \u2014 no full transcript needed.",
     placeholder: "Example: Caller says they are from CBI / bank KYC, claims my account will be blocked in 10 minutes, and tells me not to tell anyone\u2026",
   },
   message: {
     label: "Paste the suspicious SMS or WhatsApp message",
-    helper: "Remove any personal details like your full name or account number before pasting.",
+    helper: "Remove personal details like your name or account number first.",
     placeholder: "Paste the SMS, WhatsApp message, or email text here\u2026",
   },
   link: {
     label: "Paste the message containing the link or URL",
-    helper: "Aegis never fetches or opens submitted links \u2014 it inspects the text safely.",
+    helper: "Links are inspected as text only and never opened or fetched.",
     placeholder: "Paste the message or link text (e.g. bit.ly/... or lookalike domain)\u2026",
   },
   upi: {
     label: "Describe the UPI, fee, or OTP request",
-    helper: "Never enter your real OTP, PIN, or CVV \u2014 describe what they are asking you to approve.",
+    helper: "Never enter your real OTP, PIN, or CVV \u2014 describe the request instead.",
     placeholder: "Example: Buyer sent a UPI collect request saying I need to enter my PIN to receive a refund\u2026",
   },
   offer: {
     label: "Paste the job, loan, or prize offer",
-    helper: "Watch for upfront registration fees, processing charges, or guaranteed daily income claims.",
+    helper: "Watch for upfront registration fees or guaranteed daily income claims.",
     placeholder: "Paste the work-from-home, lottery, or instant loan message\u2026",
   },
 };
@@ -97,19 +97,54 @@ function toast(msg, isErr) {
   toastTimer = setTimeout(() => t.classList.add("hidden"), 4000);
 }
 
+/* ---------- reduced-motion scroll helper ---------- */
+function scrollBehavior() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
+
 /* ---------- tabs ---------- */
 document.querySelectorAll("nav button").forEach((b) => {
   b.addEventListener("click", () => {
-    document.querySelectorAll("nav button").forEach((x) => x.classList.remove("active"));
+    resetClearConfirm();
+    document.querySelectorAll("nav button").forEach((x) => {
+      x.classList.remove("active");
+      x.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
     b.classList.add("active");
-    $("tab-" + b.dataset.tab).classList.add("active");
+    b.setAttribute("aria-current", "page");
+    const panel = $("tab-" + b.dataset.tab);
+    if (panel) panel.classList.add("active");
     if (b.dataset.tab === "history") loadHistory();
   });
 });
 
 function showTab(name) {
-  document.querySelector(`nav button[data-tab="${name}"]`).click();
+  const btn = document.querySelector(`nav button[data-tab="${name}"]`);
+  if (btn) btn.click();
+}
+
+if ($("brand-home")) {
+  $("brand-home").addEventListener("click", (e) => {
+    e.preventDefault();
+    const scanTab = $("tab-scan");
+    if (scanTab && !scanTab.classList.contains("active")) {
+      showTab("scan");
+    }
+    window.scrollTo({top: 0, behavior: scrollBehavior()});
+  });
+}
+
+if ($("urgent-back-scan")) {
+  $("urgent-back-scan").addEventListener("click", () => {
+    showTab("scan");
+    const hub = $("scanner-hub");
+    if (hub) hub.scrollIntoView({behavior: scrollBehavior(), block: "center"});
+    const input = $("scan-input");
+    if (input) input.focus({preventScroll: true});
+  });
 }
 
 /* ---------- channel mode switching ---------- */
@@ -135,13 +170,13 @@ document.querySelectorAll(".channel-tab").forEach((tab) => {
 document.querySelectorAll(".triage-card[data-jump-mode]").forEach((card) => {
   card.addEventListener("click", () => {
     selectMode(card.dataset.jumpMode, true);
-    $("scanner-hub").scrollIntoView({behavior: "smooth", block: "center"});
+    $("scanner-hub").scrollIntoView({behavior: scrollBehavior(), block: "center"});
   });
 });
 
 $("jump-urgent-card").addEventListener("click", () => {
   showTab("urgent");
-  window.scrollTo({top: 0, behavior: "smooth"});
+  window.scrollTo({top: 0, behavior: scrollBehavior()});
 });
 
 /* ---------- fictional demo chips ---------- */
@@ -173,6 +208,7 @@ function syncNotifyBtn() {
   }
   const on = alertsEnabled && Notification.permission === "granted";
   btn.classList.toggle("active", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
   btn.textContent = on ? "Alerts: on" : "Alerts: off";
 }
 
@@ -210,16 +246,24 @@ function maybeNotifyScam(scan) {
 
 /* ---------- status ---------- */
 async function refreshStatus() {
+  const badge = $("status-badge");
   try {
     const s = await (await fetch(API_BASE + "/api/status")).json();
-    const badge = $("status-badge");
     const storeTag = s.store ? " \u00b7 " + s.store : "";
-    badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + storeTag;
-    badge.title = (s.llm ? "AI analysis enabled" : "Offline rules-based analysis active") + " (" + s.backend + ")";
+    if (badge) {
+      badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + storeTag;
+      badge.dataset.state = s.llm ? "online" : "rules";
+      badge.title = (s.llm ? "AI analysis enabled" : "Offline rules-based analysis active") + " (" + s.backend + ")";
+    }
     $("history-count").textContent = s.scans ? s.scans + " check" + (s.scans > 1 ? "s" : "") + " stored" : "No stored checks";
-    $("clear-history-btn").classList.toggle("hidden", !s.scans);
+    const clearBtn = $("clear-history-btn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !s.scans);
+    if (!s.scans) resetClearConfirm();
   } catch (e) {
-    $("status-badge").textContent = "\u25cb offline";
+    if (badge) {
+      badge.textContent = "\u25cb offline";
+      badge.dataset.state = "offline";
+    }
   }
 }
 refreshStatus();
@@ -228,8 +272,12 @@ setInterval(refreshStatus, 30000);
 /* ---------- language toggle ---------- */
 document.querySelectorAll(".lang-toggle button").forEach((b) => {
   b.addEventListener("click", () => {
-    document.querySelectorAll(".lang-toggle button").forEach((x) => x.classList.remove("active"));
+    document.querySelectorAll(".lang-toggle button").forEach((x) => {
+      x.classList.remove("active");
+      x.setAttribute("aria-pressed", "false");
+    });
     b.classList.add("active");
+    b.setAttribute("aria-pressed", "true");
     lang = b.dataset.lang;
     if (currentScan) renderTrick(currentScan);
   });
@@ -326,12 +374,12 @@ function verdictClass(v) {
 
 function renderResult(scan) {
   const box = $("result");
-  box.innerHTML = "";
+  box.textContent = "";
   box.classList.remove("hidden");
 
   const meta = VERDICT_META[scan.verdict] || VERDICT_META.SUSPICIOUS;
 
-  /* 1. Immediate instruction + risk banner */
+  /* 1. Verdict + Immediate Action */
   const banner = document.createElement("div");
   banner.className = "verdict-banner " + meta.cls;
 
@@ -356,67 +404,12 @@ function renderResult(scan) {
   const body = document.createElement("div");
   body.className = "result-body";
 
-  /* 1b. Behavioral persuasion hooks */
-  const hooks = scan.hooks_detected || [];
-  if (hooks.length) {
-    const hh = document.createElement("h3");
-    hh.textContent = "Behavioral hooks detected";
-    body.appendChild(hh);
-    const hrow = document.createElement("div");
-    hrow.className = "hooks-row";
-    hooks.forEach((hk) => {
-      const tag = document.createElement("span");
-      tag.className = "hook-pill";
-      tag.textContent = hk;
-      hrow.appendChild(tag);
-    });
-    body.appendChild(hrow);
-  }
-
-  /* 2. Why this was flagged */
-  const h1 = document.createElement("h3");
-  h1.textContent = "Why this was flagged";
-  body.appendChild(h1);
-  const flags = scan.red_flags || [];
-  if (!flags.length) {
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = "No specific pressure phrases or suspicious links were matched in the text.";
-    body.appendChild(p);
-  } else {
-    flags.forEach((f) => {
-      const d = document.createElement("div");
-      d.className = "flag";
-      const q = document.createElement("blockquote");
-      q.textContent = "\u201c" + defangText(f.phrase) + "\u201d";
-      const fmeta = document.createElement("div");
-      fmeta.className = "meta";
-      const chip = document.createElement("span");
-      chip.className = "chip";
-      chip.textContent = f.category;
-      const why = document.createElement("span");
-      why.className = "why";
-      why.textContent = f.why;
-      fmeta.append(chip, why);
-      d.append(q, fmeta);
-      body.appendChild(d);
-    });
-  }
-
-  /* 3. Plain-language explanation */
-  const h2 = document.createElement("h3");
-  h2.textContent = "What may be happening";
-  body.appendChild(h2);
-  const trick = document.createElement("p");
-  trick.className = "trick-text";
-  trick.id = "trick-text";
-  body.appendChild(trick);
-  renderTrickInto(scan, trick);
-
-  /* 4. Ordered intervention actions */
+  /* 2. Strongest secondary section: What to do now */
+  const nextActions = document.createElement("div");
+  nextActions.className = "result-next-actions";
   const h3 = document.createElement("h3");
   h3.textContent = "What to do now";
-  body.appendChild(h3);
+  nextActions.appendChild(h3);
   const ol = document.createElement("ol");
   ol.className = "ordered-steps";
   (scan.checklist || []).slice(0, 5).forEach((item) => {
@@ -424,9 +417,10 @@ function renderResult(scan) {
     li.textContent = item;
     ol.appendChild(li);
   });
-  body.appendChild(ol);
+  nextActions.appendChild(ol);
+  body.appendChild(nextActions);
 
-  /* 5. Already sent money? branch */
+  /* 3. Prominent decision branch: Already sent money? */
   const branch = document.createElement("div");
   branch.className = scan.verdict === "SCAM" ? "urgent-branch urgent-highlight" : "urgent-branch";
   const bq = document.createElement("p");
@@ -437,10 +431,12 @@ function renderResult(scan) {
   const yesBtn = document.createElement("button");
   yesBtn.type = "button";
   yesBtn.className = "btn-branch";
+  yesBtn.setAttribute("aria-expanded", "false");
   yesBtn.textContent = "Yes \u2014 I already sent money / shared details";
   const noBtn = document.createElement("button");
   noBtn.type = "button";
   noBtn.className = "btn-branch";
+  noBtn.setAttribute("aria-expanded", "false");
   noBtn.textContent = "No \u2014 not yet";
   const panel = document.createElement("div");
   panel.className = "branch-panel hidden";
@@ -448,8 +444,10 @@ function renderResult(scan) {
   yesBtn.addEventListener("click", () => {
     yesBtn.classList.add("active-yes");
     noBtn.classList.remove("active-no");
+    yesBtn.setAttribute("aria-expanded", "true");
+    noBtn.setAttribute("aria-expanded", "false");
     panel.className = "branch-panel urgent";
-    panel.innerHTML = "";
+    panel.textContent = "";
     const intro = document.createElement("strong");
     intro.textContent = "Take these steps right away:";
     const ul = document.createElement("ul");
@@ -472,8 +470,10 @@ function renderResult(scan) {
   noBtn.addEventListener("click", () => {
     noBtn.classList.add("active-no");
     yesBtn.classList.remove("active-yes");
+    noBtn.setAttribute("aria-expanded", "true");
+    yesBtn.setAttribute("aria-expanded", "false");
     panel.className = "branch-panel";
-    panel.innerHTML = "";
+    panel.textContent = "";
     const intro = document.createElement("strong");
     intro.textContent = "Good \u2014 you can stop this now:";
     const ul = document.createElement("ul");
@@ -493,7 +493,67 @@ function renderResult(scan) {
   branch.append(bq, btns, panel);
   body.appendChild(branch);
 
-  /* 6. Actions & limitations */
+  /* 4. Supporting explanation & evidence */
+  const evidence = document.createElement("div");
+  evidence.className = "result-evidence";
+
+  const h2 = document.createElement("h3");
+  h2.textContent = "What may be happening";
+  evidence.appendChild(h2);
+  const trick = document.createElement("p");
+  trick.className = "trick-text";
+  trick.id = "trick-text";
+  evidence.appendChild(trick);
+  renderTrickInto(scan, trick);
+
+  const hooks = scan.hooks_detected || [];
+  if (hooks.length) {
+    const hh = document.createElement("h3");
+    hh.textContent = "Behavioral hooks detected";
+    evidence.appendChild(hh);
+    const hrow = document.createElement("div");
+    hrow.className = "hooks-row";
+    hooks.forEach((hk) => {
+      const tag = document.createElement("span");
+      tag.className = "hook-pill";
+      tag.textContent = hk;
+      hrow.appendChild(tag);
+    });
+    evidence.appendChild(hrow);
+  }
+
+  const h1 = document.createElement("h3");
+  h1.textContent = "Why this was flagged";
+  evidence.appendChild(h1);
+  const flags = scan.red_flags || [];
+  if (!flags.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "No specific pressure phrases or suspicious links were matched in the text.";
+    evidence.appendChild(p);
+  } else {
+    flags.forEach((f) => {
+      const d = document.createElement("div");
+      d.className = "flag";
+      const q = document.createElement("blockquote");
+      q.textContent = "\u201c" + defangText(f.phrase) + "\u201d";
+      const fmeta = document.createElement("div");
+      fmeta.className = "meta";
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = f.category;
+      const why = document.createElement("span");
+      why.className = "why";
+      why.textContent = f.why;
+      fmeta.append(chip, why);
+      d.append(q, fmeta);
+      evidence.appendChild(d);
+    });
+  }
+
+  body.appendChild(evidence);
+
+  /* 5. Actions, plain-English mode note & limitations */
   const actions = document.createElement("div");
   actions.className = "result-actions";
   const copyBtn = document.createElement("button");
@@ -503,17 +563,19 @@ function renderResult(scan) {
   copyBtn.addEventListener("click", () => copyCard(scan.id));
   const mode = document.createElement("span");
   mode.className = "mode-note";
-  mode.textContent = scan.mode === "llm" ? "Mode: AI + rules" : "Mode: offline rules";
+  mode.textContent = scan.mode === "llm"
+    ? "Checked with AI + safety rules (quotes verified)"
+    : "Checked with offline safety rules (no AI needed)";
   actions.append(copyBtn, mode);
   body.appendChild(actions);
 
   const limit = document.createElement("p");
   limit.className = "result-limit";
-  limit.textContent = "Advisory only: this result is not proof of who contacted you, and text analysis cannot detect deepfake voices or videos.";
+  limit.textContent = "Advisory only: Text analysis cannot verify a caller\u2019s identity or detect deepfake voice or video.";
   body.appendChild(limit);
 
   box.appendChild(body);
-  box.scrollIntoView({behavior: "smooth", block: "nearest"});
+  box.scrollIntoView({behavior: scrollBehavior(), block: "nearest"});
 }
 
 function renderTrick(scan) {
@@ -522,15 +584,47 @@ function renderTrick(scan) {
 }
 
 function renderTrickInto(scan, el) {
-  el.textContent = (lang === "ta" && scan.trick_ta) ? scan.trick_ta : scan.trick_en;
+  const raw = (lang === "ta" && scan.trick_ta) ? scan.trick_ta : scan.trick_en;
+  el.textContent = defangText(raw);
   el.lang = lang === "ta" ? "ta" : "en";
+}
+
+function buildLocalAdvisoryCard(scan) {
+  const verdict = (scan && scan.verdict) || "SUSPICIOUS";
+  const labels = {
+    SCAM: "HIGH RISK \u2014 Do not act on this request",
+    SUSPICIOUS: "PAUSE \u2014 Verify independently before acting",
+    SAFE: "No clear warning signs found (not a safety guarantee)",
+  };
+  const label = labels[verdict] || (VERDICT_META[verdict] ? VERDICT_META[verdict].headline : verdict);
+  const lines = [`Aegis advisory (${verdict}): ${label}`];
+  const flags = (scan && scan.red_flags) || [];
+  if (flags.length) {
+    lines.push("Warning signs found:");
+    flags.slice(0, 8).forEach((f) => {
+      lines.push(`  - "${defangText(f.phrase)}" [${f.category}]`);
+    });
+  }
+  lines.push("");
+  lines.push(
+    "Advisory: This is an automated screening (not a safety guarantee), not legal or " +
+    "financial advice. Verify suspicious messages through official channels before acting. " +
+    "Never share OTPs, PINs, or bank details. If money was sent, call 1930 or report at cybercrime.gov.in."
+  );
+  return lines.join("\n");
 }
 
 async function copyCard(id) {
   try {
-    const r = await fetch(API_BASE + "/api/card/" + encodeURIComponent(id));
-    if (!r.ok) throw new Error(await r.text());
-    const text = await r.text();
+    let text;
+    if (String(id).startsWith("local-")) {
+      if (!currentScan) throw new Error("advisory card unavailable");
+      text = buildLocalAdvisoryCard(currentScan);
+    } else {
+      const r = await fetch(API_BASE + "/api/card/" + encodeURIComponent(id));
+      if (!r.ok) throw new Error(await r.text());
+      text = await r.text();
+    }
     await navigator.clipboard.writeText(text);
     toast("Advisory card copied.");
   } catch (e) {
@@ -539,23 +633,61 @@ async function copyCard(id) {
 }
 
 /* ---------- history ---------- */
-$("clear-history-btn").addEventListener("click", async () => {
-  try {
-    const r = await fetch(API_BASE + "/api/scans", {method: "DELETE"});
-    if (!r.ok) throw new Error(await r.text());
-    toast("All local check history cleared.");
-    loadHistory();
-    refreshStatus();
-  } catch (e) {
-    toast("Couldn\u2019t clear history: " + (e.message || "network error"), true);
+function resetClearConfirm() {
+  const btn = $("clear-history-btn");
+  const cancelBtn = $("cancel-clear-btn");
+  if (btn) {
+    btn.dataset.confirm = "idle";
+    btn.textContent = "Clear all history";
   }
-});
+  if (cancelBtn) {
+    cancelBtn.classList.add("hidden");
+  }
+}
+
+if ($("cancel-clear-btn")) {
+  $("cancel-clear-btn").addEventListener("click", () => {
+    resetClearConfirm();
+  });
+}
+
+if ($("clear-history-btn")) {
+  $("clear-history-btn").addEventListener("click", async () => {
+    const btn = $("clear-history-btn");
+    const cancelBtn = $("cancel-clear-btn");
+    if (btn.dataset.confirm !== "armed") {
+      btn.dataset.confirm = "armed";
+      btn.textContent = "Confirm clear all?";
+      if (cancelBtn) cancelBtn.classList.remove("hidden");
+      return;
+    }
+    try {
+      const r = await fetch(API_BASE + "/api/scans", {method: "DELETE"});
+      if (!r.ok) throw new Error(await r.text());
+      resetClearConfirm();
+      toast("All local check history cleared.");
+      loadHistory();
+      refreshStatus();
+    } catch (e) {
+      toast("Couldn\u2019t clear history: " + (e.message || "network error"), true);
+    }
+  });
+}
 
 async function loadHistory() {
   const list = $("history-list");
-  list.innerHTML = "";
+  list.textContent = "";
+  const loading = document.createElement("div");
+  loading.className = "history-state history-loading";
+  loading.setAttribute("role", "status");
+  loading.textContent = "Loading recent checks\u2026";
+  list.appendChild(loading);
+
   try {
-    const scans = await (await fetch(API_BASE + "/api/scans")).json();
+    const r = await fetch(API_BASE + "/api/scans");
+    if (!r.ok) throw new Error(await r.text());
+    const scans = await r.json();
+    list.textContent = "";
     if (!scans.length) {
       const empty = document.createElement("div");
       empty.className = "empty";
@@ -567,34 +699,39 @@ async function loadHistory() {
       const item = document.createElement("div");
       item.className = "hitem";
 
-      const main = document.createElement("div");
-      main.className = "h-main";
-      const top = document.createElement("div");
-      top.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;";
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "h-open";
+
+      const top = document.createElement("span");
+      top.className = "h-top";
       const chip = document.createElement("span");
       chip.className = "vchip " + verdictClass(s.verdict);
       chip.textContent = (VERDICT_META[s.verdict] || VERDICT_META.SUSPICIOUS).pill;
       top.appendChild(chip);
 
-      const excerpt = document.createElement("p");
+      const excerpt = document.createElement("span");
       excerpt.className = "h-excerpt";
       excerpt.textContent = defangText(s.excerpt);
-      const time = document.createElement("div");
+
+      const time = document.createElement("span");
       time.className = "h-time";
       const ts = typeof s.created_at === "number" ? s.created_at * 1000 : s.created_at;
       const d = new Date(ts);
       time.textContent = isNaN(d.getTime()) ? String(s.created_at) : d.toLocaleString();
-      main.append(top, excerpt, time);
+
+      openBtn.append(top, excerpt, time);
+      openBtn.addEventListener("click", () => openScan(s.id));
 
       const del = document.createElement("button");
       del.type = "button";
       del.className = "h-del";
+      del.setAttribute("aria-label", "Delete this check");
       del.textContent = "Delete";
-      del.addEventListener("click", async (e) => {
-        e.stopPropagation();
+      del.addEventListener("click", async () => {
         try {
-          const r = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
-          if (!r.ok) throw new Error(await r.text());
+          const delResp = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
+          if (!delResp.ok) throw new Error(await delResp.text());
           loadHistory();
           refreshStatus();
         } catch (err) {
@@ -602,14 +739,22 @@ async function loadHistory() {
         }
       });
 
-      item.append(main, del);
-      item.addEventListener("click", () => openScan(s.id));
+      item.append(openBtn, del);
       list.appendChild(item);
     });
   } catch (e) {
+    list.textContent = "";
     const errDiv = document.createElement("div");
-    errDiv.className = "empty";
-    errDiv.textContent = "Couldn\u2019t load history.";
+    errDiv.className = "history-state history-error";
+    errDiv.setAttribute("role", "alert");
+    const msg = document.createElement("p");
+    msg.textContent = "Couldn\u2019t load history \u2014 check if the server is reachable.";
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "btn-ghost";
+    retryBtn.textContent = "Try again";
+    retryBtn.addEventListener("click", () => loadHistory());
+    errDiv.append(msg, retryBtn);
     list.appendChild(errDiv);
   }
 }

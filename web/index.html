@@ -7,26 +7,33 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a href="#top" class="skip-link">Skip to main content</a>
 <header class="topbar">
   <div class="topbar-inner">
     <a href="#top" class="brand" id="brand-home">
       <span class="logo" aria-hidden="true">A</span>
       <span class="brand-text">
         <span class="brand-name">Aegis</span>
-        <span class="brand-sub">Scam-Intervention Platform</span>
+        <span class="brand-sub">Pause. See the pressure. Take the next safe step.</span>
       </span>
     </a>
-    <nav aria-label="Primary navigation">
-      <button type="button" data-tab="scan" class="active">Check</button>
-      <button type="button" data-tab="urgent">Urgent help</button>
-      <button type="button" data-tab="history">History</button>
+
+    <nav aria-label="Primary navigation" class="primary-nav">
+      <div class="nav-routes">
+        <button type="button" data-tab="scan" class="nav-btn nav-btn-primary active" aria-current="page">Check</button>
+        <button type="button" data-tab="history" class="nav-btn nav-btn-secondary">History</button>
+      </div>
+      <button type="button" data-tab="urgent" class="nav-btn nav-btn-urgent">Urgent help</button>
     </nav>
-    <button type="button" id="notify-btn" class="notify-btn" title="Enable high-risk browser alerts">Alerts: off</button>
-    <div id="status-badge" class="badge" title="Backend status">…</div>
+
+    <div class="topbar-utility" role="region" aria-label="Service status and alerts">
+      <div id="status-badge" class="badge" role="status" aria-live="polite" title="Backend status">Checking status…</div>
+      <button type="button" id="notify-btn" class="notify-btn" aria-pressed="false" title="Enable high-risk browser alerts">Alerts: off</button>
+    </div>
   </div>
 </header>
 
-<main id="top">
+<main id="top" tabindex="-1">
   <!-- CHECK / LANDING HUB -->
   <section id="tab-scan" class="tab active">
 
@@ -48,6 +55,25 @@
         </div>
       </div>
 
+      <ul class="trust-strip" id="trust-strip" aria-label="How Aegis protects you">
+        <li class="trust-item">
+          <strong class="trust-title">Private by design</strong>
+          <span class="trust-desc">Sensitive number patterns are redacted before optional AI.</span>
+        </li>
+        <li class="trust-item">
+          <strong class="trust-title">Evidence first</strong>
+          <span class="trust-desc">Quotes observable warning signs from your text.</span>
+        </li>
+        <li class="trust-item">
+          <strong class="trust-title">Never opens links</strong>
+          <span class="trust-desc">Links are inspected as text and never fetched.</span>
+        </li>
+        <li class="trust-item">
+          <strong class="trust-title">Works without AI</strong>
+          <span class="trust-desc">Deterministic safety rules stay active offline.</span>
+        </li>
+      </ul>
+
       <!-- UNIFIED MULTI-CHANNEL SCANNER CARD -->
       <div class="card scanner-hub" id="scanner-hub">
         <div class="channel-tabs" role="tablist" aria-label="Choose what you are checking">
@@ -65,13 +91,14 @@
         <p id="scan-helper" class="field-helper">
           Describe what the caller is saying — you don’t need a full transcript.
         </p>
+        <p class="secrets-cue" id="secrets-cue">You can paste words, not secrets — never enter OTPs, PINs, passwords, CVVs, or full ID numbers.</p>
 
         <textarea id="scan-input" rows="5" maxlength="8000"
           placeholder="Describe what the caller is asking, or paste the suspicious message…"></textarea>
 
         <!-- FICTIONAL DEMO SCENARIOS (P1.1) -->
         <div class="demo-bar">
-          <span class="demo-label">Try a fictional example:</span>
+          <span class="demo-label">Try a fictional example: (synthetic demos)</span>
           <div class="demo-chips">
             <button type="button" class="demo-chip" data-demo="arrest">Fake CBI “digital arrest”</button>
             <button type="button" class="demo-chip" data-demo="kyc">Fake bank KYC SMS</button>
@@ -83,14 +110,14 @@
 
         <div class="scan-row">
           <div class="lang-toggle" role="group" aria-label="Explanation language">
-            <button type="button" data-lang="en" class="active">English</button>
-            <button type="button" data-lang="ta">தமிழ்</button>
+            <button type="button" data-lang="en" class="active" aria-pressed="true">English</button>
+            <button type="button" data-lang="ta" aria-pressed="false">தமிழ்</button>
           </div>
           <button type="button" id="scan-btn">Check this interaction</button>
         </div>
 
         <p class="privacy-note">
-          Remove personal details before submitting. Links in pasted text are defanged and never fetched or visited.
+          Remove personal details before submitting. Links are inspected as text and never opened by Aegis.
         </p>
       </div>
     </div>
@@ -154,25 +181,28 @@
     <!-- HOW AEGIS WORKS + HONESTY / LIMITATIONS -->
     <section class="landing-section" aria-labelledby="how-heading">
       <div class="section-head">
-        <div class="eyebrow">How Aegis works</div>
-        <h2 id="how-heading">Built to Interrupt the Hook — Even Offline</h2>
+        <div class="eyebrow">Calm, evidence-first flow</div>
+        <h2 id="how-heading">How Aegis works</h2>
       </div>
       <div class="steps-grid">
         <div class="step-card">
           <span class="step-num">01</span>
-          <h3>Deterministic Pre-Screener</h3>
-          <p>Extracts URLs, shortened links, UPI IDs, phone numbers, and English/Hinglish/Tamil-transliteration pressure phrases locally.</p>
+          <h3>Describe or paste the interaction</h3>
+          <p>Share what a caller is asking or paste a suspicious SMS, link text, or payment request with personal details removed.</p>
         </div>
         <div class="step-card">
           <span class="step-num">02</span>
-          <h3>Evidence-Linked Analysis</h3>
-          <p>Explains why each exact phrase was flagged in plain English or Tamil. If AI is unavailable, the weighted rules engine answers automatically.</p>
+          <h3>Spot pressure tactics &amp; indicators</h3>
+          <p>Aegis checks locally for urgency, impersonation, secrecy, payment traps, and suspicious URLs, with optional AI explanation and rules fallback.</p>
         </div>
         <div class="step-card">
           <span class="step-num">03</span>
-          <h3>Action Before Panic</h3>
-          <p>Never shows a false “safe” guarantee, never fetches suspicious links, and surfaces 1930 &amp; cybercrime.gov.in whenever money was sent.</p>
+          <h3>Take a calm next action, not a certainty claim</h3>
+          <p>Review quoted evidence, an ordered checklist, and immediate recovery steps if money was already sent.</p>
         </div>
+      </div>
+      <div class="how-limitation" role="note">
+        <strong>Important limitation:</strong> Text analysis cannot verify a caller’s identity or detect deepfake voice or video. A result with no clear warning signs is not proof this is genuine or safe.
       </div>
     </section>
   </section>
@@ -187,12 +217,16 @@
       </p>
     </div>
     <div class="card urgent-card">
-      <ol class="ordered-steps">
-        <li><strong>Contact your bank or payment app immediately</strong> using its official app or a phone number from their official website — ask them to freeze your card, UPI, or account.</li>
-        <li><strong>Call 1930</strong> (India’s national cyber-fraud helpline) as soon as possible.</li>
-        <li><strong>Report online at <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a></strong> with transaction IDs, UTR numbers, screenshots, and caller details.</li>
-        <li><strong>Keep all evidence.</strong> Do not delete messages, call logs, or receipts.</li>
+      <ol class="ordered-steps urgent-steps">
+        <li><strong>Contact your bank or payment provider through an official channel</strong> (use its official app or a phone number from their official website) and ask them to freeze your card, UPI, or account.</li>
+        <li><strong>Call 1930</strong> (India’s national cyber-fraud helpline) immediately.</li>
+        <li><strong>Report at <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a></strong> with transaction IDs, UTR numbers, screenshots, and caller details.</li>
+        <li><strong>Keep all evidence.</strong> Save messages, call logs, SMS alerts, and receipts without deleting anything.</li>
       </ol>
+      <p class="urgent-recovery-note" role="note">
+        <strong>Note:</strong> Reporting immediately gives your bank and authorities the best chance to act, though recovery cannot be guaranteed.
+      </p>
+      <button type="button" class="btn-ghost" id="urgent-back-scan">Check a suspicious message or call</button>
     </div>
   </section>
 
@@ -203,12 +237,15 @@
         <h2>Recent checks</h2>
         <p id="history-count" class="muted"></p>
       </div>
-      <button type="button" id="clear-history-btn" class="btn-ghost-danger hidden">Clear all history</button>
+      <div class="history-actions">
+        <button type="button" id="clear-history-btn" class="btn-ghost-danger hidden" data-confirm="idle">Clear all history</button>
+        <button type="button" id="cancel-clear-btn" class="btn-ghost hidden">Cancel</button>
+      </div>
     </div>
     <div class="retention-note" role="note">
       <strong>Data retention:</strong> Checks are saved locally in this server’s SQLite database so you can revisit or copy an advisory card. You can delete any item or clear all history at any time.
     </div>
-    <div id="history-list" class="history-list"></div>
+    <div id="history-list" class="history-list" aria-live="polite"></div>
   </section>
 </main>
 

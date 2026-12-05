@@ -47,10 +47,10 @@
 
 - [x] **P0.16 Add scenario tests.** Cover fake police/digital-arrest pressure, KYC/UPI demand, courier fee, fake job fee, cloned-relative emergency request, legitimate bank alert, legitimate OTP notification and ambiguous message.
   - Acceptance: covered in `tests/test_scamlens.py`.
-- [ ] **P0.17 Test mobile usability.** Check 360 px viewport, keyboard navigation, focus, labels, large touch targets and readable result.
-  - Acceptance: no horizontal overflow; core flow is operable.
+- [x] **P0.17 Test mobile usability.** Check 360 px viewport, keyboard navigation, focus, labels, large touch targets and readable result.
+  - Acceptance: verified via Playwright across `360px`, `390px`, `768px`, and `1280px` viewports in `tests/test_ui_shell.py` — zero horizontal overflow, zero header control overlap, logical keyboard Tab navigation with `:focus-visible` outlines and skip-link focus transfer, `>= 44px` touch targets, accessible labels/ARIA states, and readable results.
 - [x] **P0.18 Run full regression suite.** Run all old and new tests.
-  - Acceptance: 84 passed, 0 failed (`python -m pytest tests/ -q`).
+  - Acceptance: 97 passed, 0 failed (`python -m pytest tests/ -q`: 87 in `tests/test_scamlens.py` + 10 Playwright UI/mobile/a11y tests in `tests/test_ui_shell.py`).
 - [x] **P0.19 Update README and attribution.** Explain the new intervention flow, limitations, setup and original repository attribution.
   - Acceptance: updated `README.md` with Aegis overview, limitations, and MIT attribution.
 - [ ] **P0.20 Deploy and smoke-test.** Use the actual app entry point discovered in P0.3; set secrets server-side.
