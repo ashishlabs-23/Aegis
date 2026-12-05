@@ -9,6 +9,10 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.firebase-sa.json
+*firebase-adminsdk*.json
+service-account*.json
+.firebase/
 
 # Local runtime/database data
 data/

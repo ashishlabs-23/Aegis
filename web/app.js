@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 let lang = "en";
 let entryMode = "call";
 let currentScan = null;
+let alertsEnabled = false;
 
 const ENTRY_COPY = {
   call: {
@@ -155,14 +156,61 @@ $("scan-input").addEventListener("input", () => {
   $("char-count").textContent = len + " / 8000";
 });
 
+/* ---------- opt-in scam alert notifications ---------- */
+function syncNotifyBtn() {
+  const btn = $("notify-btn");
+  if (!btn) return;
+  const supported = typeof Notification !== "undefined";
+  if (!supported) {
+    btn.classList.add("hidden");
+    return;
+  }
+  const on = alertsEnabled && Notification.permission === "granted";
+  btn.classList.toggle("active", on);
+  btn.textContent = on ? "Alerts: on" : "Alerts: off";
+}
+
+if ($("notify-btn")) {
+  $("notify-btn").addEventListener("click", async () => {
+    if (typeof Notification === "undefined") {
+      toast("Browser notifications are not supported here.", true);
+      return;
+    }
+    if (Notification.permission === "granted") {
+      alertsEnabled = !alertsEnabled;
+      syncNotifyBtn();
+      toast(alertsEnabled ? "High-risk scam alerts enabled." : "Alerts paused.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    alertsEnabled = perm === "granted";
+    syncNotifyBtn();
+    toast(alertsEnabled ? "High-risk scam alerts enabled." : "Notification permission not granted.", !alertsEnabled);
+  });
+  syncNotifyBtn();
+}
+
+function maybeNotifyScam(scan) {
+  if (!alertsEnabled || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  if (scan.verdict !== "SCAM") return;
+  try {
+    new Notification("Aegis High-Risk Alert", {
+      body: "Pause. Do not transfer money, share an OTP/PIN, or stay on a pressured call.",
+    });
+  } catch (e) {
+    /* ignore browser restriction */
+  }
+}
+
 /* ---------- status ---------- */
 async function refreshStatus() {
   try {
     const s = await (await fetch("/api/status")).json();
     const badge = $("status-badge");
-    badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + " \u00b7 " + s.backend;
-    badge.title = s.llm ? "AI analysis enabled" : "Offline rules-based analysis active";
-    $("history-count").textContent = s.scans ? s.scans + " check" + (s.scans > 1 ? "s" : "") + " stored locally" : "No stored checks";
+    const storeTag = s.store ? " \u00b7 " + s.store : "";
+    badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + storeTag;
+    badge.title = (s.llm ? "AI analysis enabled" : "Offline rules-based analysis active") + " (" + s.backend + ")";
+    $("history-count").textContent = s.scans ? s.scans + " check" + (s.scans > 1 ? "s" : "") + " stored" : "No stored checks";
     $("clear-history-btn").classList.toggle("hidden", !s.scans);
   } catch (e) {
     $("status-badge").textContent = "\u25cb offline";
@@ -188,6 +236,48 @@ function defangText(str) {
   );
 }
 
+/* ---------- client-side fallback (only if /api/scan is 404 on static hosting) ---------- */
+function clientFallbackScan(text) {
+  const rules = [
+    {re: /\b(urgent|urgently|immediately|account blocked|within 24 hours|last chance|final notice|turant|udane|avasaram)\b/i, cat: "pressure/urgency", hook: "Manufactured Urgency", why: "Artificial urgency stops you from verifying independently.", w: 20},
+    {re: /\b(rbi|cbi|police|cyber police|customs|income tax|digital arrest|kyc department|bank manager|fedex|trai)\b/i, cat: "fake authority", hook: "Authority Impersonation", why: "Claims of authority to force compliance.", w: 25},
+    {re: /\b(otp|cvv|upi|collect request|pay now|processing fee|registration fee|anydesk|teamviewer|quicksupport|install app)\b/i, cat: "money/payment demand", hook: "Payment / Credential / Remote-Access Demand", why: "Demands for payment, fees, OTPs, or remote-access apps.", w: 25},
+    {re: /\b(do not tell|don't tell|keep secret|stay on the line|don't disconnect|yarukkum solladha)\b/i, cat: "secrecy pressure", hook: "Isolation & Secrecy", why: "Asking you to keep it secret blocks you from asking for help.", w: 20},
+    {re: /\b(lottery|prize|work from home|part-time job|double your money|daily income)\b/i, cat: "too-good offer", hook: "Too-Good-To-Be-True Lure", why: "Offers that sound too good to be true usually are.", w: 20},
+    {re: /(https?:\/\/[^\s<>"]+|bit\.ly\/[^\s<>"]+|tinyurl\.com\/[^\s<>"]+)/i, cat: "link", hook: "Deceptive / Off-Domain Link", why: "Unknown or shortened links can lead to phishing pages.", w: 25},
+  ];
+  const flags = [];
+  const hooks = [];
+  let score = 0;
+  const protective = /\b(do not|don't|never)\s+share\b/i.test(text);
+  rules.forEach((r) => {
+    const m = text.match(r.re);
+    if (!m) return;
+    if (r.cat === "money/payment demand" && m[0].toLowerCase() === "otp" && protective) return;
+    score += r.w;
+    flags.push({phrase: m[0], category: r.cat, why: r.why});
+    if (!hooks.includes(r.hook)) hooks.push(r.hook);
+  });
+  const verdict = score >= 60 ? "SCAM" : score >= 30 ? "SUSPICIOUS" : "SAFE";
+  return {
+    id: "local-" + Date.now(),
+    verdict,
+    confidence: Math.min(95, 40 + score),
+    red_flags: flags,
+    hooks_detected: hooks,
+    trick_en: flags.length
+      ? "Warning signs were detected in this text. Pause and verify through an official channel before acting."
+      : "No clear warning signs were found in this text. This is not proof it is genuine or safe.",
+    trick_ta: "",
+    checklist: [
+      "Pause. Never share OTPs, bank passwords, or UPI PINs with anyone.",
+      "Do not click unknown links; verify through the official app or website.",
+      "If money was sent, contact your bank immediately, call 1930, and report at cybercrime.gov.in.",
+    ],
+    mode: "client-rules",
+  };
+}
+
 /* ---------- scan ---------- */
 $("scan-btn").addEventListener("click", async () => {
   const text = $("scan-input").value.trim();
@@ -205,10 +295,16 @@ $("scan-btn").addEventListener("click", async () => {
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({text}),
     });
-    if (!r.ok) throw new Error(await r.text());
-    const scan = await r.json();
+    let scan;
+    if (r.status === 404) {
+      scan = clientFallbackScan(text);
+    } else {
+      if (!r.ok) throw new Error(await r.text());
+      scan = await r.json();
+    }
     currentScan = scan;
     renderResult(scan);
+    maybeNotifyScam(scan);
     refreshStatus();
   } catch (e) {
     toast("Check failed: " + (e.message || "network error"), true);

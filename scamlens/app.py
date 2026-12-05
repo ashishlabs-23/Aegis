@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, llm, prescreen
+from . import db, firestore_store, llm, prescreen
 
 try:
     from .prompts import VERDICT_SYSTEM
@@ -35,6 +35,16 @@ app = FastAPI(title="Aegis")
 
 if WEB.exists():
     app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.get("/style.css")
+def stylesheet():
+    return FileResponse(WEB / "style.css")
+
+
+@app.get("/app.js")
+def script():
+    return FileResponse(WEB / "app.js")
 
 MAX_TEXT = 8000
 VALID_VERDICTS = {"SAFE", "SUSPICIOUS", "SCAM"}
@@ -143,13 +153,23 @@ def _verdict_for(text: str) -> dict:
 # ------------------------------------------------------------------ API
 @app.get("/api/status")
 def status():
-    conn = db.connect(DB)
-    try:
-        scans = conn.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
-    finally:
-        conn.close()
+    store = "sqlite"
+    if firestore_store.enabled():
+        try:
+            scans = firestore_store.count_scans()
+            store = "firestore"
+        except Exception:
+            scans = None
+    else:
+        scans = None
+    if scans is None:
+        conn = db.connect(DB)
+        try:
+            scans = conn.execute("SELECT COUNT(*) FROM scans").fetchone()[0]
+        finally:
+            conn.close()
     return {"scans": scans, "llm": llm.configured(),
-            "backend": llm.backend_label()}
+            "backend": llm.backend_label(), "store": store}
 
 
 @app.post("/api/scan")
@@ -160,6 +180,12 @@ def scan(body: dict):
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT]
     result = _verdict_for(text)
+    if firestore_store.enabled():
+        try:
+            scan_id = firestore_store.save_scan(text, result)
+            return {"id": scan_id, **result}
+        except Exception:
+            pass
     conn = db.connect(DB)
     try:
         cur = conn.execute(
@@ -180,6 +206,11 @@ def scan(body: dict):
 
 @app.get("/api/scans")
 def scans():
+    if firestore_store.enabled():
+        try:
+            return firestore_store.list_scans(limit=50)
+        except Exception:
+            pass
     conn = db.connect(DB)
     try:
         rows = conn.execute(
@@ -194,11 +225,21 @@ def scans():
 
 
 @app.get("/api/scans/{scan_id}")
-def get_scan(scan_id: int):
+def get_scan(scan_id: str):
+    if firestore_store.enabled():
+        try:
+            doc = firestore_store.get_scan(scan_id)
+            if doc:
+                return doc
+        except Exception:
+            pass
+    try:
+        sid = int(scan_id)
+    except ValueError:
+        raise HTTPException(404, "Scan not found.")
     conn = db.connect(DB)
     try:
-        row = conn.execute("SELECT * FROM scans WHERE id=?",
-                           (scan_id,)).fetchone()
+        row = conn.execute("SELECT * FROM scans WHERE id=?", (sid,)).fetchone()
     finally:
         conn.close()
     if not row:
@@ -213,6 +254,11 @@ def get_scan(scan_id: int):
 
 @app.delete("/api/scans")
 def clear_scans():
+    if firestore_store.enabled():
+        try:
+            firestore_store.clear_scans()
+        except Exception:
+            pass
     conn = db.connect(DB)
     try:
         conn.execute("DELETE FROM scans")
@@ -223,10 +269,19 @@ def clear_scans():
 
 
 @app.delete("/api/scans/{scan_id}")
-def delete_scan(scan_id: int):
+def delete_scan(scan_id: str):
+    if firestore_store.enabled():
+        try:
+            firestore_store.delete_scan(scan_id)
+        except Exception:
+            pass
+    try:
+        sid = int(scan_id)
+    except ValueError:
+        return {"ok": True}
     conn = db.connect(DB)
     try:
-        conn.execute("DELETE FROM scans WHERE id=?", (scan_id,))
+        conn.execute("DELETE FROM scans WHERE id=?", (sid,))
         conn.commit()
     finally:
         conn.close()
@@ -234,25 +289,40 @@ def delete_scan(scan_id: int):
 
 
 @app.get("/api/card/{scan_id}")
-def card(scan_id: int):
-    conn = db.connect(DB)
-    try:
-        row = conn.execute(
-            "SELECT verdict, confidence, red_flags, created_at FROM scans"
-            " WHERE id=?", (scan_id,)).fetchone()
-    finally:
-        conn.close()
-    if not row:
-        raise HTTPException(404, "Scan not found.")
-    flags = json.loads(row["red_flags"])
+def card(scan_id: str):
+    row = None
+    if firestore_store.enabled():
+        try:
+            row = firestore_store.get_scan(scan_id)
+        except Exception:
+            row = None
+    if row is None:
+        try:
+            sid = int(scan_id)
+        except ValueError:
+            raise HTTPException(404, "Scan not found.")
+        conn = db.connect(DB)
+        try:
+            db_row = conn.execute(
+                "SELECT verdict, confidence, red_flags, created_at FROM scans"
+                " WHERE id=?", (sid,)).fetchone()
+        finally:
+            conn.close()
+        if not db_row:
+            raise HTTPException(404, "Scan not found.")
+        flags = json.loads(db_row["red_flags"])
+        verdict = db_row["verdict"]
+    else:
+        flags = row.get("red_flags", [])
+        verdict = row["verdict"]
     verdict_labels = {
         "SCAM": "HIGH RISK — Do not act on this request",
         "SUSPICIOUS": "PAUSE — Verify independently before acting",
         "SAFE": "No clear warning signs found (not a safety guarantee)",
     }
-    label = verdict_labels.get(row["verdict"], row["verdict"])
+    label = verdict_labels.get(verdict, verdict)
     lines = [
-        f"Aegis advisory ({row['verdict']}): {label}",
+        f"Aegis advisory ({verdict}): {label}",
     ]
     if flags:
         lines.append("Warning signs found:")

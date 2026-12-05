@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aegis — Check First. Pause Before You Act.</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="topbar">
@@ -21,6 +21,7 @@
       <button type="button" data-tab="urgent">Urgent help</button>
       <button type="button" data-tab="history">History</button>
     </nav>
+    <button type="button" id="notify-btn" class="notify-btn" title="Enable high-risk browser alerts">Alerts: off</button>
     <div id="status-badge" class="badge" title="Backend status">…</div>
   </div>
 </header>
@@ -221,6 +222,6 @@
 
 <div id="toast" class="toast hidden" role="alert"></div>
 
-<script src="/static/app.js"></script>
+<script src="/app.js"></script>
 </body>
 </html>
