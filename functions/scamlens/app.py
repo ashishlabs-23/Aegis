@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -32,6 +33,16 @@ DB = DATA / "scamlens.db"
 WEB = BASE / "web"
 
 app = FastAPI(title="Aegis")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://aegis-hustle.web.app",
+        "https://aegis-hustle.firebaseapp.com",
+    ],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 if WEB.exists():
     app.mount("/static", StaticFiles(directory=WEB), name="static")

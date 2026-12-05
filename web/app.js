@@ -2,6 +2,12 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 
+const API_BASE = /^(aegis-hustle\.web\.app|aegis-hustle\.firebaseapp\.com)$/i.test(
+  window.location.hostname
+)
+  ? "https://aegis-scam-assistant.onrender.com"
+  : "";
+
 let lang = "en";
 let entryMode = "call";
 let currentScan = null;
@@ -205,7 +211,7 @@ function maybeNotifyScam(scan) {
 /* ---------- status ---------- */
 async function refreshStatus() {
   try {
-    const s = await (await fetch("/api/status")).json();
+    const s = await (await fetch(API_BASE + "/api/status")).json();
     const badge = $("status-badge");
     const storeTag = s.store ? " \u00b7 " + s.store : "";
     badge.textContent = (s.llm ? "\u25cf AI online" : "\u25cb rules mode") + storeTag;
@@ -290,7 +296,7 @@ $("scan-btn").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Checking for pressure tactics\u2026";
   try {
-    const r = await fetch("/api/scan", {
+    const r = await fetch(API_BASE + "/api/scan", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({text}),
@@ -522,7 +528,7 @@ function renderTrickInto(scan, el) {
 
 async function copyCard(id) {
   try {
-    const r = await fetch("/api/card/" + encodeURIComponent(id));
+    const r = await fetch(API_BASE + "/api/card/" + encodeURIComponent(id));
     if (!r.ok) throw new Error(await r.text());
     const text = await r.text();
     await navigator.clipboard.writeText(text);
@@ -535,7 +541,7 @@ async function copyCard(id) {
 /* ---------- history ---------- */
 $("clear-history-btn").addEventListener("click", async () => {
   try {
-    const r = await fetch("/api/scans", {method: "DELETE"});
+    const r = await fetch(API_BASE + "/api/scans", {method: "DELETE"});
     if (!r.ok) throw new Error(await r.text());
     toast("All local check history cleared.");
     loadHistory();
@@ -549,7 +555,7 @@ async function loadHistory() {
   const list = $("history-list");
   list.innerHTML = "";
   try {
-    const scans = await (await fetch("/api/scans")).json();
+    const scans = await (await fetch(API_BASE + "/api/scans")).json();
     if (!scans.length) {
       const empty = document.createElement("div");
       empty.className = "empty";
@@ -587,7 +593,7 @@ async function loadHistory() {
       del.addEventListener("click", async (e) => {
         e.stopPropagation();
         try {
-          const r = await fetch("/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
+          const r = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(s.id), {method: "DELETE"});
           if (!r.ok) throw new Error(await r.text());
           loadHistory();
           refreshStatus();
@@ -610,7 +616,7 @@ async function loadHistory() {
 
 async function openScan(id) {
   try {
-    const r = await fetch("/api/scans/" + encodeURIComponent(id));
+    const r = await fetch(API_BASE + "/api/scans/" + encodeURIComponent(id));
     if (!r.ok) throw new Error(await r.text());
     const scan = await r.json();
     currentScan = scan;
